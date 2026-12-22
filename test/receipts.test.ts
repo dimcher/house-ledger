@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { addEntry, call, list, newId, upload } from './client';
 
@@ -27,4 +28,12 @@ it('hides a removed receipt', async () => {
   await upload(entryId, id, 'application/pdf', photo);
   await call('DELETE', `/receipts/${id}`);
   expect((await call('GET', `/receipts/${id}`)).status).toBe(404);
+});
+
+it('does not list a receipt that the storage refused', async () => {
+  const { id: entryId } = await addEntry({ vendor: 'storage-full' });
+  const fullStorage = { put: () => Promise.reject(new Error('storage limit reached')) };
+  const response = await upload(entryId, newId(), 'image/jpeg', photo, { ...env, RECEIPTS: fullStorage });
+  expect(response.status).toBe(500);
+  expect((await list('?q=storage-full')).entries[0].receipts).toEqual([]);
 });

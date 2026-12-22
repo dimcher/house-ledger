@@ -19,7 +19,7 @@ export function receiptProblem(contentType: string, sizeBytes: number): string |
 
 export async function storeReceipt(env: Bindings, upload: ReceiptUpload): Promise<void> {
   const key = `receipts/${upload.entryId}/${upload.id}`;
-  await env.RECEIPTS.put(key, upload.bytes, { httpMetadata: { contentType: upload.contentType } });
+  await env.RECEIPTS.put(key, upload.bytes);
   await env.DB.prepare(
     `INSERT INTO receipts (id, entry_id, object_key, filename, content_type, size_bytes)
      VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
@@ -34,8 +34,8 @@ export async function readReceipt(env: Bindings, id: string): Promise<Response |
   )
     .bind(id)
     .first<StoredReceipt>();
-  const object = row && (await env.RECEIPTS.get(row.object_key));
-  return object ? new Response(object.body, { headers: receiptHeaders(row) }) : null;
+  const file = row && (await env.RECEIPTS.get(row.object_key, 'stream'));
+  return file ? new Response(file, { headers: receiptHeaders(row) }) : null;
 }
 
 function receiptHeaders(row: StoredReceipt): HeadersInit {

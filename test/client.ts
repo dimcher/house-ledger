@@ -38,7 +38,13 @@ export async function list(query = ''): Promise<EntryPage> {
   return (await call('GET', `/entries${query}`)).json();
 }
 
-export function upload(entryId: string, id: string, contentType: string, bytes: Uint8Array<ArrayBuffer>) {
+export function upload(
+  entryId: string,
+  id: string,
+  contentType: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  bindings: object = env,
+) {
   const init = { method: 'PUT', body: bytes, headers: { 'Content-Type': contentType, 'X-Filename': 'r%C3%A9.jpg' } };
-  return app.request(`http://localhost/api/entries/${entryId}/receipts/${id}`, init, env);
+  return app.request(`http://localhost/api/entries/${entryId}/receipts/${id}`, init, bindings);
 }

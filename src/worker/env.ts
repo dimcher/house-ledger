@@ -1,6 +1,6 @@
 export type Bindings = {
   DB: D1Database;
-  RECEIPTS: R2Bucket;
+  RECEIPTS: KVNamespace;
   ACCESS_TEAM_DOMAIN: string;
   ACCESS_AUD: string;
   LOCAL_USER?: string;
