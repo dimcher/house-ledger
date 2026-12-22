@@ -1,27 +1,48 @@
 import { useState, type FormEvent } from 'react';
 import { ENTRY_TYPES, type EntryInput, type EntryType, type Lists, type Receipt } from '../shared/model';
-import { draftProblem, toInput, type Draft } from './draft';
+import { draftProblem, fillBlanks, toInput, type Draft } from './draft';
 import { LabelSelect } from './LabelSelect';
 import type { PendingReceipt } from './outboxStore';
 import { ReceiptPicker } from './ReceiptPicker';
 import { SavedReceipts } from './SavedReceipts';
+import { useReceiptReader, type ReaderStatus } from './useReceiptReader';
 
 type Props = {
   initial: Draft;
   savedReceipts: Receipt[];
   lists: Lists;
+  canReadReceipts: boolean;
   onSave: (input: EntryInput, receipts: PendingReceipt[]) => Promise<void>;
 };
 
 const TYPE_NAMES: Record<EntryType, string> = { expense: 'Expense', income: 'Income', refund: 'Refund' };
 
-export function EntryForm({ initial, savedReceipts, lists, onSave }: Props) {
+const READER_TEXT: Record<ReaderStatus, string> = {
+  idle: '',
+  reading: 'Reading the receipt… you can keep typing or save now.',
+  filled: 'Filled in what the receipt shows. Check it before you save.',
+  failed: 'Could not read the receipt. Type the amount yourself.',
+};
+
+export function EntryForm({ initial, savedReceipts, lists, canReadReceipts, onSave }: Props) {
   const [draft, setDraft] = useState(initial);
   const [receipts, setReceipts] = useState<PendingReceipt[]>([]);
   const [problem, setProblem] = useState('');
   const [isReading, setIsReading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const update = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }));
+  const reader = useReceiptReader(canReadReceipts, (details) => setDraft((current) => fillBlanks(current, details)));
+
+  const addReceipts = (added: PendingReceipt[]) => {
+    setReceipts((current) => [...current, ...added]);
+    const first = added.at(0);
+    if (first && draft.amount.trim() === '') void reader.read(first);
+  };
+
+  const removeReceipt = (id: string) => {
+    setReceipts((current) => current.filter((item) => item.id !== id));
+    reader.forget(id);
+  };
 
   const save = async () => {
     setIsSaving(true);
@@ -47,9 +68,14 @@ export function EntryForm({ initial, savedReceipts, lists, onSave }: Props) {
           receipts={receipts}
           isReading={isReading}
           onReadingChange={setIsReading}
-          onAdd={(added) => setReceipts((current) => [...current, ...added])}
-          onRemove={(id) => setReceipts((current) => current.filter((item) => item.id !== id))}
+          onAdd={addReceipts}
+          onRemove={removeReceipt}
         />
+        {reader.status !== 'idle' && (
+          <p className="muted" role="status">
+            {READER_TEXT[reader.status]}
+          </p>
+        )}
         <SavedReceipts receipts={savedReceipts} />
         <label>
           Amount
