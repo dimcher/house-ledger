@@ -1,31 +1,27 @@
-import { useState } from 'react'
-import type { Entry, EntryPage, EntryView, Lists, NamedItem } from '../shared/model'
-import { formatCents } from '../shared/money'
-import { LabelSelect } from './LabelSelect'
-import { useEntries, type Filters } from './useEntries'
+import { useState } from 'react';
+import type { Entry, EntryPage, EntryView, Lists, NamedItem } from '../shared/model';
+import { formatCents } from '../shared/money';
+import { LabelSelect } from './LabelSelect';
+import { recentYears } from './years';
+import { useEntries, type Filters } from './useEntries';
 
 export type EntryActions = {
-  onEdit: (entry: Entry) => void
-  onCopy: (entry: Entry) => void
-  onDelete: (entry: Entry) => void
-  onRestore: (entry: Entry) => void
-}
-type Props = EntryActions & { lists: Lists; version: number }
+  onEdit: (entry: Entry) => void;
+  onCopy: (entry: Entry) => void;
+  onDelete: (entry: Entry) => void;
+  onRestore: (entry: Entry) => void;
+};
+type Props = EntryActions & { lists: Lists; version: number };
 
-const VIEW_NAMES: Record<EntryView, string> = { active: 'All', inbox: 'Inbox', trash: 'Trash' }
-const START_FILTERS: Filters = { building: null, category: null, year: '', q: '', view: 'active' }
-
-function recentYears(): NamedItem[] {
-  const thisYear = new Date().getFullYear()
-  return Array.from({ length: 8 }, (_, index) => String(thisYear - index)).map((year) => ({ id: year, name: year }))
-}
+const VIEW_NAMES: Record<EntryView, string> = { active: 'All', inbox: 'Inbox', trash: 'Trash' };
+const START_FILTERS: Filters = { building: null, category: null, year: '', q: '', view: 'active' };
 
 function nameOf(items: NamedItem[], id: string | null): string | undefined {
-  return items.find((item) => item.id === id)?.name
+  return items.find((item) => item.id === id)?.name;
 }
 
 function TotalsBar({ page }: { page: EntryPage }) {
-  const { expense, refund, income } = page.totals
+  const { expense, refund, income } = page.totals;
   return (
     <div className="totals">
       <strong>{formatCents(expense - refund)}</strong> spent
@@ -34,7 +30,7 @@ function TotalsBar({ page }: { page: EntryPage }) {
       <span> · {page.count} entries</span>
       {page.count > page.entries.length && <span> (newest {page.entries.length} shown)</span>}
     </div>
-  )
+  );
 }
 
 function ViewTabs({ view, onChange }: { view: EntryView; onChange: (view: EntryView) => void }) {
@@ -46,7 +42,7 @@ function ViewTabs({ view, onChange }: { view: EntryView; onChange: (view: EntryV
         </button>
       ))}
     </div>
-  )
+  );
 }
 
 function FilterBar({
@@ -54,11 +50,11 @@ function FilterBar({
   lists,
   onChange,
 }: {
-  filters: Filters
-  lists: Lists
-  onChange: (next: Filters) => void
+  filters: Filters;
+  lists: Lists;
+  onChange: (next: Filters) => void;
 }) {
-  const update = (changes: Partial<Filters>) => onChange({ ...filters, ...changes })
+  const update = (changes: Partial<Filters>) => onChange({ ...filters, ...changes });
   return (
     <>
       <ViewTabs view={filters.view} onChange={(view) => update({ view })} />
@@ -94,18 +90,18 @@ function FilterBar({
         onChange={(event) => update({ q: event.target.value })}
       />
     </>
-  )
+  );
 }
 
 function ActionButtons({ entry, isTrash, actions }: { entry: Entry; isTrash: boolean; actions: EntryActions }) {
-  if (isTrash) return <button onClick={() => actions.onRestore(entry)}>Restore</button>
+  if (isTrash) return <button onClick={() => actions.onRestore(entry)}>Restore</button>;
   return (
     <>
       <button onClick={() => actions.onEdit(entry)}>Edit</button>
       <button onClick={() => actions.onCopy(entry)}>Copy</button>
       <button onClick={() => actions.onDelete(entry)}>Delete</button>
     </>
-  )
+  );
 }
 
 function EntryCard({
@@ -114,13 +110,13 @@ function EntryCard({
   isTrash,
   actions,
 }: {
-  entry: Entry
-  lists: Lists
-  isTrash: boolean
-  actions: EntryActions
+  entry: Entry;
+  lists: Lists;
+  isTrash: boolean;
+  actions: EntryActions;
 }) {
-  const labels = [nameOf(lists.categories, entry.categoryId), nameOf(lists.buildings, entry.buildingId)]
-  const details = [entry.entryDate, ...labels, entry.type === 'expense' ? undefined : entry.type]
+  const labels = [nameOf(lists.categories, entry.categoryId), nameOf(lists.buildings, entry.buildingId)];
+  const details = [entry.entryDate, ...labels, entry.type === 'expense' ? undefined : entry.type];
   return (
     <li className="card">
       <div className="card-top">
@@ -137,12 +133,12 @@ function EntryCard({
         <ActionButtons entry={entry} isTrash={isTrash} actions={actions} />
       </div>
     </li>
-  )
+  );
 }
 
 export function EntryList({ lists, version, ...actions }: Props) {
-  const [filters, setFilters] = useState(START_FILTERS)
-  const { page, problem } = useEntries(filters, version)
+  const [filters, setFilters] = useState(START_FILTERS);
+  const { page, problem } = useEntries(filters, version);
   return (
     <section>
       <FilterBar filters={filters} lists={lists} onChange={setFilters} />
@@ -155,5 +151,5 @@ export function EntryList({ lists, version, ...actions }: Props) {
         ))}
       </ul>
     </section>
-  )
+  );
 }
