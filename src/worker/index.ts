@@ -8,7 +8,7 @@ import {
   type EntryInput,
   type Features,
 } from '../shared/model';
-import { requireUser } from './auth';
+import { finishSignIn, requireUser, startSignIn } from './auth';
 import {
   countPossibleDuplicates,
   entryExists,
@@ -23,6 +23,9 @@ import { isReadable, readDetails } from './readReceipt';
 import { readReceipt, receiptProblem, removeReceipt, storeReceipt } from './receipts';
 
 const app = new Hono<AppEnv>().basePath('/api');
+
+app.get('/sign-in', startSignIn);
+app.get('/sign-in/callback', finishSignIn);
 
 app.use('*', requireUser);
 
@@ -54,7 +57,6 @@ function addListRoutes(table: ListTable) {
   });
 }
 
-app.get('/sign-in', (c) => c.redirect('/'));
 app.get('/features', (c) => c.json({ readReceipts: Boolean(c.env.ANTHROPIC_API_KEY) } satisfies Features));
 app.get('/lists', async (c) => c.json(await readLists(c.env.DB)));
 addListRoutes('buildings');
