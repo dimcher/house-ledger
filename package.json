@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "npm run db:local && (wrangler dev & vite)",
     "build": "vite build",
-    "typecheck": "wrangler types worker-runtime.d.ts --include-env=false && tsc -p tsconfig.worker.json && tsc -p tsconfig.web.json",
+    "typecheck": "wrangler types worker-runtime.d.ts --include-env=false && tsc -p tsconfig.worker.json && tsc -p tsconfig.web.json && tsc -p tsconfig.e2e.json",
     "test": "vitest run",
+    "test:browser": "playwright test",
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:remote": "wrangler d1 migrations apply DB --remote",
     "deploy": "npm run build && npm run db:remote && wrangler deploy",
@@ -27,6 +28,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.2",
+    "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

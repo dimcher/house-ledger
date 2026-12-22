@@ -10,5 +10,6 @@
   },
   "d1_databases": [{ "binding": "DB", "database_name": "house-ledger", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "house-ledger-receipts" }],
+  "observability": { "enabled": true },
   "vars": { "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "" },
 }

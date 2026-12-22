@@ -1,0 +1,37 @@
+name: Nightly security check
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  audit:
+    name: Check packages for known security problems
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check shipped packages, and build tools for serious problems
+        id: audit
+        shell: bash
+        run: |
+          { npm audit --omit=dev && npm audit --audit-level=high; } 2>&1 | tee audit.log
+
+      - name: Open or update an issue with the findings
+        if: failure() && steps.audit.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          { printf 'Run: %s\n\n```\n' "$RUN_URL"; tail -60 audit.log; printf '```\n'; } \
+            | scripts/open-or-comment-issue.sh "Nightly security check found problems"

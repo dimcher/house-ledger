@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Runs the rules in .pre-commit-config.yaml before every commit.
+
+set -euo pipefail
+
+exec pre-commit run
