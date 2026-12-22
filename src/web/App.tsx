@@ -1,0 +1,125 @@
+import { useCallback, useState } from 'react'
+import type { Entry, EntryInput, Receipt } from '../shared/model'
+import { api } from './api'
+import { blankDraft, copyOf, draftFrom, type Draft } from './draft'
+import { EntryForm } from './EntryForm'
+import { EntryList } from './EntryList'
+import { saveLastLabels } from './lastUsed'
+import { ListsPage } from './ListsPage'
+import { queueEntry } from './outbox'
+import type { PendingReceipt } from './outboxStore'
+import { PendingList } from './PendingList'
+import { useAppUpdate } from './useAppUpdate'
+import { useLists } from './useLists'
+import { useOutbox } from './useOutbox'
+
+type Tab = 'add' | 'entries' | 'lists'
+type Editing = { id: string; draft: Draft; receipts: Receipt[] }
+
+const TAB_NAMES: Record<Tab, string> = { add: 'Add', entries: 'Entries', lists: 'Lists' }
+
+function newEntry(draft = blankDraft()): Editing {
+  return { id: crypto.randomUUID(), draft, receipts: [] }
+}
+
+function TabBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
+  return (
+    <nav>
+      {(Object.keys(TAB_NAMES) as Tab[]).map((name) => (
+        <button key={name} aria-current={name === tab ? 'page' : undefined} onClick={() => onChange(name)}>
+          {TAB_NAMES[name]}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+export function App() {
+  const [tab, setTab] = useState<Tab>('add')
+  const [editing, setEditing] = useState(newEntry)
+  const [version, setVersion] = useState(0)
+  const [message, setMessage] = useState('')
+  const markChanged = useCallback(() => setVersion((current) => current + 1), [])
+  const applyUpdate = useAppUpdate()
+  const { lists, reload } = useLists()
+  const { pending, needsSignIn, upload, refresh } = useOutbox(markChanged)
+
+  const open = (next: Editing) => {
+    setEditing(next)
+    setMessage('')
+    setTab('add')
+  }
+
+  const save = async (input: EntryInput, receipts: PendingReceipt[]) => {
+    const { id } = editing
+    await queueEntry(id, input, receipts)
+    saveLastLabels({ buildingId: input.buildingId, categoryId: input.categoryId })
+    setEditing(newEntry())
+    setMessage('Saved')
+    const report = await upload()
+    if (report.duplicateIds.includes(id)) setMessage('Saved, but you already have one with this date and amount')
+  }
+
+  const change = async (action: () => Promise<unknown>) => {
+    try {
+      await action()
+      markChanged()
+    } catch {
+      setMessage('That did not work. Check your connection.')
+    }
+  }
+
+  const remove = (entry: Entry) => {
+    if (window.confirm('Move this entry to trash?')) void change(() => api.deleteEntry(entry.id))
+  }
+
+  const changeTab = (next: Tab) => {
+    setMessage('')
+    setTab(next)
+    reload().catch(() => undefined)
+  }
+
+  return (
+    <>
+      <TabBar tab={tab} onChange={changeTab} />
+      <main>
+        {applyUpdate && (
+          <button className="link" onClick={applyUpdate}>
+            A new version is ready. Tap to update.
+          </button>
+        )}
+        {needsSignIn && (
+          <p className="problem">
+            <a href="/api/sign-in">Sign in again</a> to upload your entries.
+          </p>
+        )}
+        <PendingList items={pending} onRetry={upload} onChanged={refresh} />
+        {message && (
+          <p className="message" role="status">
+            {message}
+          </p>
+        )}
+        <div hidden={tab !== 'add'}>
+          <EntryForm
+            key={editing.id}
+            initial={editing.draft}
+            savedReceipts={editing.receipts}
+            lists={lists}
+            onSave={save}
+          />
+        </div>
+        {tab === 'entries' && (
+          <EntryList
+            lists={lists}
+            version={version}
+            onEdit={(entry) => open({ id: entry.id, draft: draftFrom(entry), receipts: entry.receipts })}
+            onCopy={(entry) => open(newEntry(copyOf(entry)))}
+            onDelete={remove}
+            onRestore={(entry) => change(() => api.restoreEntry(entry.id))}
+          />
+        )}
+        {tab === 'lists' && <ListsPage lists={lists} onChanged={reload} />}
+      </main>
+    </>
+  )
+}

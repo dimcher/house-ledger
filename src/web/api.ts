@@ -1,0 +1,58 @@
+import type { EntryInput, EntryPage, Lists, NamedItem, SaveResult } from '../shared/model'
+
+export type ListName = 'buildings' | 'categories'
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+  }
+}
+
+export class SignInNeeded extends Error {
+  constructor() {
+    super('Please sign in again')
+  }
+}
+
+function needsSignIn(response: Response): boolean {
+  return response.type === 'opaqueredirect' || response.status === 401
+}
+
+async function errorFrom(response: Response): Promise<ApiError> {
+  const body = await response.json().catch(() => null)
+  return new ApiError(body?.error ?? 'Something went wrong', response.status)
+}
+
+async function send(path: string, init: RequestInit = {}): Promise<Response> {
+  const response = await fetch(`/api${path}`, { ...init, redirect: 'manual' })
+  if (needsSignIn(response)) throw new SignInNeeded()
+  if (!response.ok) throw await errorFrom(response)
+  return response
+}
+
+async function putJson<T>(path: string, body: unknown): Promise<T> {
+  const headers = { 'Content-Type': 'application/json' }
+  return (await send(path, { method: 'PUT', body: JSON.stringify(body), headers })).json()
+}
+
+export const api = {
+  lists: async (): Promise<Lists> => (await send('/lists')).json(),
+  saveListItem: (list: ListName, item: NamedItem) => putJson<NamedItem>(`/${list}/${item.id}`, { name: item.name }),
+  entries: async (query: URLSearchParams): Promise<EntryPage> => (await send(`/entries?${query}`)).json(),
+  saveEntry: (id: string, input: EntryInput) => putJson<SaveResult>(`/entries/${id}`, input),
+  deleteEntry: (id: string) => send(`/entries/${id}`, { method: 'DELETE' }),
+  restoreEntry: (id: string) => send(`/entries/${id}/restore`, { method: 'PUT' }),
+  removeReceipt: (id: string) => send(`/receipts/${id}`, { method: 'DELETE' }),
+  uploadReceipt: (
+    entryId: string,
+    receipt: { id: string; filename: string; contentType: string; bytes: ArrayBuffer },
+  ) =>
+    send(`/entries/${entryId}/receipts/${receipt.id}`, {
+      method: 'PUT',
+      body: receipt.bytes,
+      headers: { 'Content-Type': receipt.contentType, 'X-Filename': encodeURIComponent(receipt.filename) },
+    }),
+}

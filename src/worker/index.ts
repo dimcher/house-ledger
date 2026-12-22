@@ -1,0 +1,90 @@
+import { Hono, type Context } from 'hono'
+import { z } from 'zod'
+import { entryFilterSchema, entryInputSchema, idSchema, nameSchema, type EntryInput } from '../shared/model'
+import { requireUser } from './auth'
+import { countPossibleDuplicates, entryExists, findEntries, saveEntry, setEntryDeleted } from './entries'
+import type { AppEnv } from './env'
+import { isNameTaken, listItemExists, readLists, saveListItem, type ListTable } from './lists'
+import { readReceipt, receiptProblem, removeReceipt, storeReceipt } from './receipts'
+
+const app = new Hono<AppEnv>().basePath('/api')
+
+app.use('*', requireUser)
+
+app.onError((error, c) => {
+  if (error instanceof z.ZodError) return c.json({ error: z.prettifyError(error) }, 400)
+  if (error instanceof SyntaxError || error instanceof URIError) return c.json({ error: 'Bad request' }, 400)
+  console.error(error)
+  return c.json({ error: 'Something went wrong' }, 500)
+})
+
+function idParam(c: Context<AppEnv>, name: string): string {
+  return idSchema.parse(c.req.param(name))
+}
+
+async function hasKnownLabels(db: D1Database, input: EntryInput): Promise<boolean> {
+  const [building, category] = await Promise.all([
+    listItemExists(db, 'buildings', input.buildingId),
+    listItemExists(db, 'categories', input.categoryId),
+  ])
+  return building && category
+}
+
+function addListRoutes(table: ListTable) {
+  app.put(`/${table}/:id`, async (c) => {
+    const item = { id: idParam(c, 'id'), ...nameSchema.parse(await c.req.json()) }
+    if (await isNameTaken(c.env.DB, table, item)) return c.json({ error: `"${item.name}" already exists` }, 409)
+    await saveListItem(c.env.DB, table, item)
+    return c.json(item)
+  })
+}
+
+app.get('/sign-in', (c) => c.redirect('/'))
+app.get('/lists', async (c) => c.json(await readLists(c.env.DB)))
+addListRoutes('buildings')
+addListRoutes('categories')
+
+app.get('/entries', async (c) => c.json(await findEntries(c.env.DB, entryFilterSchema.parse(c.req.query()))))
+
+app.put('/entries/:id', async (c) => {
+  const id = idParam(c, 'id')
+  const input = entryInputSchema.parse(await c.req.json())
+  if (!(await hasKnownLabels(c.env.DB, input))) return c.json({ error: 'Unknown building or category' }, 400)
+  await saveEntry(c.env.DB, id, input)
+  return c.json({ possibleDuplicates: await countPossibleDuplicates(c.env.DB, id, input) })
+})
+
+app.delete('/entries/:id', async (c) => {
+  const found = await setEntryDeleted(c.env.DB, idParam(c, 'id'), true)
+  return found ? c.body(null, 204) : c.json({ error: 'Not found' }, 404)
+})
+
+app.put('/entries/:id/restore', async (c) => {
+  const found = await setEntryDeleted(c.env.DB, idParam(c, 'id'), false)
+  return found ? c.body(null, 204) : c.json({ error: 'Not found' }, 404)
+})
+
+app.put('/entries/:entryId/receipts/:id', async (c) => {
+  const entryId = idParam(c, 'entryId')
+  const id = idParam(c, 'id')
+  const contentType = c.req.header('Content-Type') ?? ''
+  const filename = decodeURIComponent(c.req.header('X-Filename') ?? 'receipt').slice(0, 200)
+  const bytes = await c.req.arrayBuffer()
+  const problem = receiptProblem(contentType, bytes.byteLength)
+  if (problem) return c.json({ error: problem }, 400)
+  if (!(await entryExists(c.env.DB, entryId))) return c.json({ error: 'Not found' }, 404)
+  await storeReceipt(c.env, { id, entryId, filename, contentType, bytes })
+  return c.body(null, 204)
+})
+
+app.get('/receipts/:id', async (c) => {
+  const receipt = await readReceipt(c.env, idParam(c, 'id'))
+  return receipt ?? c.json({ error: 'Not found' }, 404)
+})
+
+app.delete('/receipts/:id', async (c) => {
+  await removeReceipt(c.env.DB, idParam(c, 'id'))
+  return c.body(null, 204)
+})
+
+export default app
