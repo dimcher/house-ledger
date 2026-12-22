@@ -1,4 +1,4 @@
-import type { EntryInput, EntryPage, Lists, NamedItem, SaveResult } from '../shared/model';
+import type { Entry, EntryInput, EntryPage, Lists, NamedItem, SaveResult } from '../shared/model';
 
 export type ListName = 'buildings' | 'categories';
 
@@ -46,6 +46,8 @@ export const api = {
   lists: () => getJson<Lists>('/lists'),
   saveListItem: (list: ListName, item: NamedItem) => putJson<NamedItem>(`/${list}/${item.id}`, { name: item.name }),
   entries: (query: URLSearchParams) => getJson<EntryPage>(`/entries?${query}`),
+  report: (query: URLSearchParams) => getJson<Entry[]>(`/report?${query}`),
+  receiptFile: async (id: string): Promise<Blob> => (await send(`/receipts/${id}`)).blob(),
   saveEntry: (id: string, input: EntryInput) => putJson<SaveResult>(`/entries/${id}`, input),
   deleteEntry: (id: string) => send(`/entries/${id}`, { method: 'DELETE' }),
   restoreEntry: (id: string) => send(`/entries/${id}/restore`, { method: 'PUT' }),

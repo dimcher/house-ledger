@@ -80,6 +80,15 @@ export async function findEntries(db: D1Database, filter: EntryFilter): Promise<
   };
 }
 
+export async function findAllEntries(db: D1Database, filter: EntryFilter): Promise<Entry[]> {
+  const where = buildWhere(filter);
+  const { results } = await db
+    .prepare(`SELECT ${ENTRY_COLUMNS} FROM entries e WHERE ${where.sql} ORDER BY e.entry_date, e.created_at`)
+    .bind(...where.params)
+    .all<EntryRow>();
+  return results.map(toEntry);
+}
+
 export async function saveEntry(db: D1Database, id: string, input: EntryInput): Promise<void> {
   await db
     .prepare(

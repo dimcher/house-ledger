@@ -2,7 +2,14 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { entryFilterSchema, entryInputSchema, idSchema, nameSchema, type EntryInput } from '../shared/model';
 import { requireUser } from './auth';
-import { countPossibleDuplicates, entryExists, findEntries, saveEntry, setEntryDeleted } from './entries';
+import {
+  countPossibleDuplicates,
+  entryExists,
+  findAllEntries,
+  findEntries,
+  saveEntry,
+  setEntryDeleted,
+} from './entries';
 import type { AppEnv } from './env';
 import { isNameTaken, listItemExists, readLists, saveListItem, type ListTable } from './lists';
 import { readReceipt, receiptProblem, removeReceipt, storeReceipt } from './receipts';
@@ -45,6 +52,11 @@ addListRoutes('buildings');
 addListRoutes('categories');
 
 app.get('/entries', async (c) => c.json(await findEntries(c.env.DB, entryFilterSchema.parse(c.req.query()))));
+
+app.get('/report', async (c) => {
+  const { building, category, year } = entryFilterSchema.parse(c.req.query());
+  return c.json(await findAllEntries(c.env.DB, { building, category, year, view: 'active' }));
+});
 
 app.put('/entries/:id', async (c) => {
   const id = idParam(c, 'id');

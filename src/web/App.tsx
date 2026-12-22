@@ -9,14 +9,15 @@ import { ListsPage } from './ListsPage';
 import { queueEntry } from './outbox';
 import type { PendingReceipt } from './outboxStore';
 import { PendingList } from './PendingList';
+import { ReportPage } from './ReportPage';
 import { useAppUpdate } from './useAppUpdate';
 import { useLists } from './useLists';
 import { useOutbox } from './useOutbox';
 
-type Tab = 'add' | 'entries' | 'lists';
+type Tab = 'add' | 'entries' | 'report' | 'lists';
 type Editing = { id: string; draft: Draft; receipts: Receipt[] };
 
-const TAB_NAMES: Record<Tab, string> = { add: 'Add', entries: 'Entries', lists: 'Lists' };
+const TAB_NAMES: Record<Tab, string> = { add: 'Add', entries: 'Entries', report: 'Report', lists: 'Lists' };
 
 function newEntry(draft = blankDraft()): Editing {
   return { id: crypto.randomUUID(), draft, receipts: [] };
@@ -118,6 +119,7 @@ export function App() {
             onRestore={(entry) => void change(() => api.restoreEntry(entry.id))}
           />
         )}
+        {tab === 'report' && <ReportPage lists={lists} version={version} />}
         {tab === 'lists' && <ListsPage lists={lists} onChanged={reload} />}
       </main>
     </>

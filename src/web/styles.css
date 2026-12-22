@@ -245,3 +245,30 @@ form .primary {
   position: sticky;
   bottom: calc(68px + env(safe-area-inset-bottom));
 }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+th,
+td {
+  padding: 10px 12px;
+  text-align: right;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+th:first-child {
+  text-align: left;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+thead th {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+tfoot th:first-child,
+tfoot td {
+  font-weight: 700;
+}
