@@ -6,6 +6,9 @@ All notable changes to House Ledger are documented here.
 
 ### Added
 
+- Browser tests at iPhone and Android size, run on every pull request.
+- Nightly check for known security problems in packages. It opens an issue when it finds one.
+- After every automatic deploy, a check that the live site is up and refuses visitors who are not signed in.
 - Optional: amount, vendor, date and description are filled in from the receipt. Off until an Anthropic API key is set.
 - Yearly report by building and category, with a CSV download and a zip that also holds the receipts.
 - Record expenses, income and refunds with photo or PDF receipts, by building and category.
