@@ -18,10 +18,12 @@ Open the address Vite prints. Data stays in `.wrangler/` on your computer.
 ## Checks
 
 ```sh
-npm run typecheck
+npm run check
 npm test
 npm run build
 ```
+
+`npm run format` fixes the formatting. To run the checks before every commit: `pre-commit install`.
 
 ## First deploy
 

@@ -1,44 +1,44 @@
-import { useState, type FormEvent } from 'react'
-import { ENTRY_TYPES, type EntryInput, type EntryType, type Lists, type Receipt } from '../shared/model'
-import { draftProblem, toInput, type Draft } from './draft'
-import { LabelSelect } from './LabelSelect'
-import type { PendingReceipt } from './outboxStore'
-import { ReceiptPicker } from './ReceiptPicker'
-import { SavedReceipts } from './SavedReceipts'
+import { useState, type FormEvent } from 'react';
+import { ENTRY_TYPES, type EntryInput, type EntryType, type Lists, type Receipt } from '../shared/model';
+import { draftProblem, toInput, type Draft } from './draft';
+import { LabelSelect } from './LabelSelect';
+import type { PendingReceipt } from './outboxStore';
+import { ReceiptPicker } from './ReceiptPicker';
+import { SavedReceipts } from './SavedReceipts';
 
 type Props = {
-  initial: Draft
-  savedReceipts: Receipt[]
-  lists: Lists
-  onSave: (input: EntryInput, receipts: PendingReceipt[]) => Promise<void>
-}
+  initial: Draft;
+  savedReceipts: Receipt[];
+  lists: Lists;
+  onSave: (input: EntryInput, receipts: PendingReceipt[]) => Promise<void>;
+};
 
-const TYPE_NAMES: Record<EntryType, string> = { expense: 'Expense', income: 'Income', refund: 'Refund' }
+const TYPE_NAMES: Record<EntryType, string> = { expense: 'Expense', income: 'Income', refund: 'Refund' };
 
 export function EntryForm({ initial, savedReceipts, lists, onSave }: Props) {
-  const [draft, setDraft] = useState(initial)
-  const [receipts, setReceipts] = useState<PendingReceipt[]>([])
-  const [problem, setProblem] = useState('')
-  const [isReading, setIsReading] = useState(false)
-  const [isSaving, setIsSaving] = useState(false)
-  const update = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }))
+  const [draft, setDraft] = useState(initial);
+  const [receipts, setReceipts] = useState<PendingReceipt[]>([]);
+  const [problem, setProblem] = useState('');
+  const [isReading, setIsReading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const update = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }));
 
   const save = async () => {
-    setIsSaving(true)
+    setIsSaving(true);
     try {
-      await onSave(toInput(draft), receipts)
+      await onSave(toInput(draft), receipts);
     } catch {
-      setProblem('Could not save on this device. Free some space and try again.')
-      setIsSaving(false)
+      setProblem('Could not save on this device. Free some space and try again.');
+      setIsSaving(false);
     }
-  }
+  };
 
   const submit = (event: FormEvent) => {
-    event.preventDefault()
-    const found = draftProblem(draft, receipts.length + savedReceipts.length > 0)
-    setProblem(found ?? '')
-    if (!found) void save()
-  }
+    event.preventDefault();
+    const found = draftProblem(draft, receipts.length + savedReceipts.length > 0);
+    setProblem(found ?? '');
+    if (!found) void save();
+  };
 
   return (
     <form onSubmit={submit}>
@@ -113,5 +113,5 @@ export function EntryForm({ initial, savedReceipts, lists, onSave }: Props) {
         <button className="primary">Save</button>
       </fieldset>
     </form>
-  )
+  );
 }

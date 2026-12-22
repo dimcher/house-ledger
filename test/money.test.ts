@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { parseAmountToCents } from '../src/shared/money'
+import { expect, it } from 'vitest';
+import { parseAmountToCents } from '../src/shared/money';
 
 it.each([
   ['12', 1200],
@@ -8,9 +8,9 @@ it.each([
   ['19.99', 1999],
   ['0.29', 29],
 ])('reads %s as %i cents', (text, cents) => {
-  expect(parseAmountToCents(text)).toBe(cents)
-})
+  expect(parseAmountToCents(text)).toBe(cents);
+});
 
 it.each(['', '0', '-5', '12,50', '1.234', 'abc'])('rejects "%s"', (text) => {
-  expect(parseAmountToCents(text)).toBeNull()
-})
+  expect(parseAmountToCents(text)).toBeNull();
+});

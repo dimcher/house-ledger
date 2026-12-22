@@ -1,12 +1,12 @@
-import type { NamedItem } from '../shared/model'
+import type { NamedItem } from '../shared/model';
 
 type Props = {
-  label: string
-  emptyText: string
-  items: NamedItem[]
-  value: string | null
-  onChange: (id: string | null) => void
-}
+  label: string;
+  emptyText: string;
+  items: NamedItem[];
+  value: string | null;
+  onChange: (id: string | null) => void;
+};
 
 export function LabelSelect({ label, emptyText, items, value, onChange }: Props) {
   return (
@@ -21,5 +21,5 @@ export function LabelSelect({ label, emptyText, items, value, onChange }: Props)
         ))}
       </select>
     </label>
-  )
+  );
 }
