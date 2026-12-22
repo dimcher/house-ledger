@@ -8,8 +8,15 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"],
   },
-  "d1_databases": [{ "binding": "DB", "database_name": "house-ledger", "migrations_dir": "migrations" }],
-  "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "house-ledger-receipts" }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "house-ledger",
+      "database_id": "5259dfd2-d0de-40d3-91a5-9aa85df25594",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "kv_namespaces": [{ "binding": "RECEIPTS", "id": "7055acfaefbf49bd8e444c62ec7bde1b" }],
   "observability": { "enabled": true },
   "vars": { "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "" },
 }

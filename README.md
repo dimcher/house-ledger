@@ -8,7 +8,7 @@ Every entry has a building and a category as two separate fields, so one buildin
 
 ```
 phone or browser  ->  Cloudflare Access  ->  Worker API  ->  D1 (entries, lists)
-(installable app)     (your email only)      (/api/*)    ->  R2 (receipt files)
+(installable app)     (your email only)      (/api/*)    ->  KV (receipt files)
        |                                         |
   saves here first                               ->  Anthropic (optional receipt reading)
 ```
@@ -30,6 +30,8 @@ phone or browser  ->  Cloudflare Access  ->  Worker API  ->  D1 (entries, lists)
 - **Money is whole cents.** No rounding errors in the totals.
 - **A missing receipt is never hidden.** If one file cannot be fetched, no zip is made.
 - **Extras fail quietly.** If receipt reading is off or broken, the form works as usual.
+
+The free plan holds 1 GB of receipts and needs no card. When it is full, new receipts wait on the device and nothing is charged.
 
 There is no backup outside Cloudflare yet. Until there is, download the yearly zip from the Report tab from time to time.
 
@@ -71,7 +73,7 @@ The browser tests use the last build. Before the first run: `npx playwright inst
 
 1. `npx wrangler login`
 2. `npx wrangler d1 create house-ledger`, then add the printed `database_id` to `wrangler.jsonc`.
-3. `npx wrangler r2 bucket create house-ledger-receipts`
+3. `npx wrangler kv namespace create house-ledger-receipts`, then put the printed `id` under `kv_namespaces` in `wrangler.jsonc`.
 4. `npm run deploy`
 5. In the Cloudflare dashboard, turn on Access for the app and allow only your email.
 6. Put the Access team domain (without `https://`) and the application audience tag into `vars` in `wrangler.jsonc`, then deploy again.
