@@ -6,6 +6,7 @@ All notable changes to House Ledger are documented here.
 
 ### Added
 
+- Sign in with Google. Only the owner's account is let in.
 - Browser tests at iPhone and Android size, run on every pull request.
 - Nightly check for known security problems in packages. It opens an issue when it finds one.
 - After every automatic deploy, a check that the live site is up and refuses visitors who are not signed in.

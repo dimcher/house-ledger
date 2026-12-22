@@ -44,7 +44,7 @@ export function App() {
   const markChanged = useCallback(() => setVersion((current) => current + 1), []);
   const applyUpdate = useAppUpdate();
   const { readReceipts } = useFeatures();
-  const { lists, reload } = useLists();
+  const { lists, needsSignIn: isSignedOut, reload } = useLists();
   const { pending, needsSignIn, upload, refresh } = useOutbox(markChanged);
 
   const open = (next: Editing) => {
@@ -91,9 +91,9 @@ export function App() {
             A new version is ready. Tap to update.
           </button>
         )}
-        {needsSignIn && (
+        {(isSignedOut || needsSignIn) && (
           <p className="problem">
-            <a href="/api/sign-in">Sign in again</a> to upload your entries.
+            <a href="/api/sign-in">Sign in with Google</a> to see and upload your entries.
           </p>
         )}
         <PendingList items={pending} onRetry={() => void upload()} onChanged={() => void refresh()} />
