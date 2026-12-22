@@ -1,51 +1,76 @@
 # House Ledger
 
-Small expense tracker with receipts for web, Android and iPhone.
+[![CI](https://github.com/dimcher/house-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/dimcher/house-ledger/actions/workflows/ci.yml)
 
-Every entry has a building and a category as two separate fields, so one building can be reviewed across all categories.
+A small private app to record house expenses with receipts. It works in the browser and installs on iPhone and Android.
+
+Building and category are two separate fields. Pick a building and you see everything spent on it, across all categories.
+
+| Add an expense                                                                       | See one building                                                                  | Yearly report                                                             |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| ![Form with amount, building, category and a photo button](docs/screenshots/add.png) | ![All entries of one building with the total spent](docs/screenshots/entries.png) | ![Yearly totals by building and by category](docs/screenshots/report.png) |
+
+**Contents:** [What it does](#what-it-does) · [Use it](#use-it) · [How it works](#how-it-works) · [Run it on your computer](#run-it-on-your-computer) · [Put it online](#put-it-online) · [Look after the live site](#look-after-the-live-site) · [Settings](#settings) · [Limits](#limits)
+
+## What it does
+
+- Records expenses, income and refunds, with photo or PDF receipts.
+- Filters by building, category and year, and searches vendor and description.
+- Makes a yearly report, with a CSV download and a zip that also holds the receipts.
+- Works with no signal. Entries wait on the phone and upload later.
+- Keeps a receipt saved without an amount in an inbox, to finish later.
+- Warns when an entry has the same date and amount as another one.
+- Can fill in the form from the receipt ([optional](#read-receipts-automatically)).
+
+## Use it
+
+**Install on a phone**
+
+- iPhone: open the site in Safari, then Share, Add to Home Screen.
+- Android: open the site in Chrome, then menu, Install app.
+
+**First time**
+
+1. Tap **Sign in with Google**.
+2. In **Lists**, add your buildings and categories.
+3. In **Add**, take a photo of the receipt, type the amount, pick the building and category, and save.
+
+**At tax time:** open **Report**, pick the building and year, and download the zip.
 
 ## How it works
 
 ```
-phone or browser  ->  Cloudflare Access  ->  Worker API  ->  D1 (entries, lists)
-(installable app)     (your email only)      (/api/*)    ->  KV (receipt files)
-       |                                         |
-  saves here first                               ->  Anthropic (optional receipt reading)
+phone or browser  ->  Worker API          ->  D1 (entries, lists)
+(installable app)     (checks sign-in)    ->  KV (receipt files)
+       |                     |
+  saves here first           ->  Anthropic (optional receipt reading)
 ```
+
+It runs on Cloudflare's free plan. Google confirms who is signing in, and only one account is let in.
+
+Built with React, Hono and TypeScript.
 
 | Folder        | What is in it                                                            |
 | ------------- | ------------------------------------------------------------------------ |
 | `src/web`     | The app: form, lists, report, and the queue for entries not uploaded yet |
-| `src/worker`  | The API and the sign-in check                                            |
+| `src/worker`  | The API and the sign-in                                                  |
 | `src/shared`  | Data rules, money and report code used by both                           |
 | `migrations`  | Database changes, applied in order                                       |
 | `test`, `e2e` | Automated tests, and browser tests at phone size                         |
 | `scripts`     | Checks used by CI and after a deploy                                     |
 
-## Safety design
+### Safety rules
 
-- **Closed by default.** Every API request needs a sign-in checked by the server. If the sign-in settings are missing, everything is refused.
-- **Nothing typed is lost.** An entry is saved on the device first, then uploaded, and retried until it works. A retry never makes a second copy.
+- **Closed by default.** Every request for data needs a sign-in checked by the server. If a sign-in setting is missing, everyone is refused.
+- **Nothing saved is lost.** An entry is kept on the device first, then uploaded, and retried until it works. A retry never makes a second copy.
 - **Delete means trash.** Deleted entries can be restored.
 - **Money is whole cents.** No rounding errors in the totals.
 - **A missing receipt is never hidden.** If one file cannot be fetched, no zip is made.
 - **Extras fail quietly.** If receipt reading is off or broken, the form works as usual.
 
-The free plan holds 1 GB of receipts and needs no card. When it is full, new receipts wait on the device and nothing is charged.
-
-There is no backup outside Cloudflare yet. Until there is, download the yearly zip from the Report tab from time to time.
-
-## Settings
-
-| Name                                            | Where                      | What it does                                           |
-| ----------------------------------------------- | -------------------------- | ------------------------------------------------------ |
-| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`              | `vars` in `wrangler.jsonc` | Which sign-in to trust. Required on the live site      |
-| `ANTHROPIC_API_KEY`                             | Worker secret              | Turns on receipt reading. Optional                     |
-| `LOCAL_USER`                                    | `.dev.vars`                | Skips sign-in on `localhost` only                      |
-| `DEPLOY_ENABLED`, `APP_URL`                     | GitHub variables           | Automatic deploys, and the address to check afterwards |
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub secrets             | Let GitHub deploy                                      |
-
 ## Run it on your computer
+
+You need Node.js 22.18 or newer, or 24.11 or newer.
 
 ```sh
 npm install
@@ -54,41 +79,82 @@ npm run build
 npm run dev
 ```
 
-Open the address Vite prints. Data stays in `.wrangler/` on your computer.
+Open the address Vite prints. There is no sign-in on `localhost`, and the data stays in `.wrangler/` on your computer.
 
-## Checks
+### Checks
+
+| Command                | What it checks                                  |
+| ---------------------- | ----------------------------------------------- |
+| `npm run check`        | Format, types and lint                          |
+| `npm test`             | The API, sign-in, money and report rules        |
+| `npm run test:browser` | The app in a browser at iPhone and Android size |
+
+The browser tests use the last build, so run `npm run build` first. Before the first run: `npx playwright install chromium webkit`.
+
+`npm run format` fixes the formatting.
+
+To run the checks before every commit, and to block commits to `main`:
 
 ```sh
-npm run check
-npm test
-npm run build
-npm run test:browser
+brew install pre-commit
+git config core.hooksPath .git-hooks
 ```
 
-The browser tests use the last build. Before the first run: `npx playwright install chromium webkit`.
+GitHub runs the same checks on every pull request, and looks for known security problems in packages every night.
 
-`npm run format` fixes the formatting. To run the checks before every commit, and to block commits to `main`: `brew install pre-commit`, then `git config core.hooksPath .git-hooks`.
+## Put it online
 
-## First deploy
+You need a Cloudflare account and a Google account. The free Cloudflare plan is enough.
 
-1. `npx wrangler login`
-2. `npx wrangler d1 create house-ledger`, then add the printed `database_id` to `wrangler.jsonc`.
-3. `npx wrangler kv namespace create house-ledger-receipts`, then put the printed `id` under `kv_namespaces` in `wrangler.jsonc`.
-4. `npm run deploy`
-5. In the Cloudflare dashboard, turn on Access for the app and allow only your email.
-6. Put the Access team domain (without `https://`) and the application audience tag into `vars` in `wrangler.jsonc`, then deploy again.
+**1. Create the storage and deploy**
 
-Until step 6 is done, the API refuses every request on the public address.
+```sh
+npx wrangler login
+npx wrangler d1 create house-ledger
+npx wrangler kv namespace create house-ledger-receipts
+```
 
-For automatic deploys from `main`, add the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets and the variables `DEPLOY_ENABLED=true` and `APP_URL` (the full address of the site) in GitHub.
+Put the two printed ids into `wrangler.jsonc`: the first as `database_id`, the second as `id` under `kv_namespaces`. Then:
 
-## Check the live site
+```sh
+npm run deploy
+```
 
-- Is it up and closed to strangers: `scripts/check-live.sh https://your-address`
-- Live errors: `npx wrangler tail`, or the Logs tab of the Worker in the Cloudflare dashboard.
-- Go back to the version before: `npx wrangler rollback`. This does not undo database changes.
+It prints the address of the site. Everyone is refused until step 3 is done.
 
-## Read receipts automatically (optional)
+**2. Create the Google sign-in key**
+
+1. Open https://console.cloud.google.com/auth/clients and create a client of type **Web application**.
+2. Add one authorized redirect URI: `https://your-address/api/sign-in/callback`
+3. Keep the page open. Google shows the secret only once.
+
+**3. Add the secrets**
+
+The first three ask for a value. The last one makes its own.
+
+```sh
+npx wrangler secret put GOOGLE_CLIENT_ID
+npx wrangler secret put GOOGLE_CLIENT_SECRET
+npx wrangler secret put OWNER_EMAIL
+openssl rand -base64 48 | npx wrangler secret put SESSION_SECRET
+```
+
+**4. Check it**
+
+```sh
+scripts/check-live.sh https://your-address
+```
+
+It should say that the site is up and asks for sign-in. A new Google key can take from 5 minutes to a few hours to work.
+
+### Deploy from GitHub (optional)
+
+To deploy each merge to `main`, add these in the GitHub repository settings:
+
+- Secrets: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+- Variables: `DEPLOY_ENABLED=true` and `APP_URL`, the full address of the site
+
+### Read receipts automatically
 
 The app can fill in the amount, vendor, date and description from a photo or PDF. It only fills empty fields, and you can save without waiting for it.
 
@@ -97,9 +163,36 @@ This is off until you add an Anthropic API key from https://platform.claude.com:
 - Live site: `npx wrangler secret put ANTHROPIC_API_KEY`
 - Your computer: add `ANTHROPIC_API_KEY=...` to `.dev.vars`
 
-When it is on, the first receipt you add to an entry with no amount is sent to Anthropic, which charges for each read. Delete the key to turn it off. Set a monthly spend limit in the Anthropic console.
+When it is on, the first receipt you add to an entry with no amount is sent to Anthropic, which charges for each read. Set a monthly spend limit in the Anthropic console. Delete the key to turn it off.
 
-## Install on a phone
+## Look after the live site
 
-- iPhone: open the site in Safari, Share, Add to Home Screen.
-- Android: open the site in Chrome, menu, Install app.
+| To do this                                              | Do this                                                                        |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Check it is up and closed to strangers                  | `scripts/check-live.sh https://your-address`                                   |
+| See live errors                                         | `npx wrangler tail`, or the Logs tab of the Worker in the Cloudflare dashboard |
+| Go back to the version before                           | `npx wrangler rollback`. This does not undo database changes                   |
+| Sign out every device, for example after losing a phone | `openssl rand -base64 48 \| npx wrangler secret put SESSION_SECRET`            |
+
+## Settings
+
+| Name                                            | Where            | What it does                                              |
+| ----------------------------------------------- | ---------------- | --------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`      | Worker secrets   | The Google sign-in key. Required                          |
+| `OWNER_EMAIL`                                   | Worker secret    | The only Google account let in. Required                  |
+| `SESSION_SECRET`                                | Worker secret    | Signs the session cookie, 32 characters or more. Required |
+| `ANTHROPIC_API_KEY`                             | Worker secret    | Turns on receipt reading. Optional                        |
+| `LOCAL_USER`                                    | `.dev.vars`      | Skips sign-in, on `localhost` only                        |
+| `DEPLOY_ENABLED`, `APP_URL`                     | GitHub variables | Automatic deploys, and the address to check after them    |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub secrets   | Let GitHub deploy                                         |
+
+## Limits
+
+- **No backup outside Cloudflare yet.** Until there is one, download the yearly zip from **Report** from time to time.
+- One person. There are no shared accounts.
+- A sign-in lasts 90 days, then you sign in again.
+- A receipt file can be up to 15 MB. Photos are made smaller before upload.
+- The free plan holds 1 GB of receipts. When it is full, new receipts wait on the device and nothing is charged.
+- The Entries tab shows the newest 500 matches. Totals and the report count all of them.
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed.
