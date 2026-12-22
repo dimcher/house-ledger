@@ -10,18 +10,25 @@ import { queueEntry } from './outbox';
 import type { PendingReceipt } from './outboxStore';
 import { PendingList } from './PendingList';
 import { ReportPage } from './ReportPage';
+import { forgetShared } from './sharedReceipts';
 import { useAppUpdate } from './useAppUpdate';
 import { useFeatures } from './useFeatures';
+import { useInstallPrompt } from './useInstallPrompt';
 import { useLists } from './useLists';
 import { useOutbox } from './useOutbox';
 
 type Tab = 'add' | 'entries' | 'report' | 'lists';
-type Editing = { id: string; draft: Draft; receipts: Receipt[] };
+type Editing = { id: string; draft: Draft; receipts: Receipt[]; isNew: boolean };
 
 const TAB_NAMES: Record<Tab, string> = { add: 'Add', entries: 'Entries', report: 'Report', lists: 'Lists' };
 
 function newEntry(draft = blankDraft()): Editing {
-  return { id: crypto.randomUUID(), draft, receipts: [] };
+  return { id: crypto.randomUUID(), draft, receipts: [], isNew: true };
+}
+
+function firstTab(): Tab {
+  const wanted = new URLSearchParams(window.location.search).get('tab') ?? '';
+  return wanted in TAB_NAMES ? (wanted as Tab) : 'add';
 }
 
 function TabBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
@@ -37,12 +44,13 @@ function TabBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
 }
 
 export function App() {
-  const [tab, setTab] = useState<Tab>('add');
+  const [tab, setTab] = useState(firstTab);
   const [editing, setEditing] = useState(newEntry);
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState('');
   const markChanged = useCallback(() => setVersion((current) => current + 1), []);
   const applyUpdate = useAppUpdate();
+  const install = useInstallPrompt();
   const { readReceipts } = useFeatures();
   const { lists, needsSignIn: isSignedOut, reload } = useLists();
   const { pending, needsSignIn, upload, refresh } = useOutbox(markChanged);
@@ -56,6 +64,7 @@ export function App() {
   const save = async (input: EntryInput, receipts: PendingReceipt[]) => {
     const { id } = editing;
     await queueEntry(id, input, receipts);
+    await forgetShared(receipts.map((receipt) => receipt.id));
     saveLastLabels({ buildingId: input.buildingId, categoryId: input.categoryId });
     setEditing(newEntry());
     setMessage('Saved');
@@ -91,6 +100,11 @@ export function App() {
             A new version is ready. Tap to update.
           </button>
         )}
+        {install && (
+          <button className="link" onClick={install}>
+            Install the app on this device
+          </button>
+        )}
         {(isSignedOut || needsSignIn) && (
           <p className="problem">
             <a href="/api/sign-in">Sign in with Google</a> to see and upload your entries.
@@ -106,6 +120,7 @@ export function App() {
           <EntryForm
             key={editing.id}
             initial={editing.draft}
+            takesShared={editing.isNew}
             savedReceipts={editing.receipts}
             lists={lists}
             canReadReceipts={readReceipts}
@@ -116,7 +131,7 @@ export function App() {
           <EntryList
             lists={lists}
             version={version}
-            onEdit={(entry) => open({ id: entry.id, draft: draftFrom(entry), receipts: entry.receipts })}
+            onEdit={(entry) => open({ id: entry.id, draft: draftFrom(entry), receipts: entry.receipts, isNew: false })}
             onCopy={(entry) => open(newEntry(copyOf(entry)))}
             onDelete={remove}
             onRestore={(entry) => void change(() => api.restoreEntry(entry.id))}

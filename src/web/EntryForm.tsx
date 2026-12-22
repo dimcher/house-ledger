@@ -5,10 +5,12 @@ import { LabelSelect } from './LabelSelect';
 import type { PendingReceipt } from './outboxStore';
 import { ReceiptPicker } from './ReceiptPicker';
 import { SavedReceipts } from './SavedReceipts';
+import { forgetShared } from './sharedReceipts';
 import { useReceiptReader, type ReaderStatus } from './useReceiptReader';
 
 type Props = {
   initial: Draft;
+  takesShared: boolean;
   savedReceipts: Receipt[];
   lists: Lists;
   canReadReceipts: boolean;
@@ -24,7 +26,7 @@ const READER_TEXT: Record<ReaderStatus, string> = {
   failed: 'Could not read the receipt. Type the amount yourself.',
 };
 
-export function EntryForm({ initial, savedReceipts, lists, canReadReceipts, onSave }: Props) {
+export function EntryForm({ initial, takesShared, savedReceipts, lists, canReadReceipts, onSave }: Props) {
   const [draft, setDraft] = useState(initial);
   const [receipts, setReceipts] = useState<PendingReceipt[]>([]);
   const [problem, setProblem] = useState('');
@@ -42,6 +44,7 @@ export function EntryForm({ initial, savedReceipts, lists, canReadReceipts, onSa
   const removeReceipt = (id: string) => {
     setReceipts((current) => current.filter((item) => item.id !== id));
     reader.forget(id);
+    void forgetShared([id]);
   };
 
   const save = async () => {
@@ -66,6 +69,7 @@ export function EntryForm({ initial, savedReceipts, lists, canReadReceipts, onSa
       <fieldset disabled={isReading || isSaving}>
         <ReceiptPicker
           receipts={receipts}
+          takesShared={takesShared}
           isReading={isReading}
           onReadingChange={setIsReading}
           onAdd={addReceipts}

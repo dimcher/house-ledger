@@ -6,6 +6,9 @@ All notable changes to House Ledger are documented here.
 
 ### Added
 
+- Android: share a photo or PDF from another app straight into a new entry.
+- Android: hold the app icon to jump to Add expense, Entries or Report.
+- An install button when the browser offers to install the app.
 - Sign in with Google. Only the owner's account is let in.
 - Browser tests at iPhone and Android size, run on every pull request.
 - Nightly check for known security problems in packages. It opens an issue when it finds one.
