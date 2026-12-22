@@ -17,6 +17,7 @@
     "check": "npm run format:check && npm run typecheck && npm run lint"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "client-zip": "2.6.0",
     "hono": "5.0.5",
     "jose": "6.3.1",

@@ -11,6 +11,7 @@ import type { PendingReceipt } from './outboxStore';
 import { PendingList } from './PendingList';
 import { ReportPage } from './ReportPage';
 import { useAppUpdate } from './useAppUpdate';
+import { useFeatures } from './useFeatures';
 import { useLists } from './useLists';
 import { useOutbox } from './useOutbox';
 
@@ -42,6 +43,7 @@ export function App() {
   const [message, setMessage] = useState('');
   const markChanged = useCallback(() => setVersion((current) => current + 1), []);
   const applyUpdate = useAppUpdate();
+  const { readReceipts } = useFeatures();
   const { lists, reload } = useLists();
   const { pending, needsSignIn, upload, refresh } = useOutbox(markChanged);
 
@@ -106,6 +108,7 @@ export function App() {
             initial={editing.draft}
             savedReceipts={editing.receipts}
             lists={lists}
+            canReadReceipts={readReceipts}
             onSave={save}
           />
         </div>

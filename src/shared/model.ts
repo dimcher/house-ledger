@@ -41,4 +41,6 @@ export type Receipt = { id: string; filename: string; contentType: string };
 export type Entry = EntryInput & { id: string; receipts: Receipt[] };
 export type Totals = Record<EntryType, number>;
 export type EntryPage = { entries: Entry[]; totals: Totals; count: number };
+export type ReceiptDetails = Pick<EntryInput, 'amountCents' | 'vendor' | 'description'> & { entryDate: string | null };
+export type Features = { readReceipts: boolean };
 export type SaveResult = { possibleDuplicates: number };

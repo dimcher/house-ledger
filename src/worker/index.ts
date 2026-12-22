@@ -1,6 +1,13 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { entryFilterSchema, entryInputSchema, idSchema, nameSchema, type EntryInput } from '../shared/model';
+import {
+  entryFilterSchema,
+  entryInputSchema,
+  idSchema,
+  nameSchema,
+  type EntryInput,
+  type Features,
+} from '../shared/model';
 import { requireUser } from './auth';
 import {
   countPossibleDuplicates,
@@ -12,6 +19,7 @@ import {
 } from './entries';
 import type { AppEnv } from './env';
 import { isNameTaken, listItemExists, readLists, saveListItem, type ListTable } from './lists';
+import { isReadable, readDetails } from './readReceipt';
 import { readReceipt, receiptProblem, removeReceipt, storeReceipt } from './receipts';
 
 const app = new Hono<AppEnv>().basePath('/api');
@@ -47,6 +55,7 @@ function addListRoutes(table: ListTable) {
 }
 
 app.get('/sign-in', (c) => c.redirect('/'));
+app.get('/features', (c) => c.json({ readReceipts: Boolean(c.env.ANTHROPIC_API_KEY) } satisfies Features));
 app.get('/lists', async (c) => c.json(await readLists(c.env.DB)));
 addListRoutes('buildings');
 addListRoutes('categories');
@@ -87,6 +96,18 @@ app.put('/entries/:entryId/receipts/:id', async (c) => {
   if (!(await entryExists(c.env.DB, entryId))) return c.json({ error: 'Not found' }, 404);
   await storeReceipt(c.env, { id, entryId, filename, contentType, bytes });
   return c.body(null, 204);
+});
+
+app.post('/receipts/read', async (c) => {
+  const apiKey = c.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return c.json({ error: 'Receipt reading is off' }, 404);
+  const contentType = c.req.header('Content-Type') ?? '';
+  const bytes = await c.req.arrayBuffer();
+  const problem = receiptProblem(contentType, bytes.byteLength);
+  if (problem) return c.json({ error: problem }, 400);
+  if (!isReadable(contentType)) return c.json({ error: 'This kind of file cannot be read' }, 400);
+  const details = await readDetails(apiKey, contentType, bytes);
+  return details ? c.json(details) : c.json({ error: 'Could not read the receipt' }, 502);
 });
 
 app.get('/receipts/:id', async (c) => {

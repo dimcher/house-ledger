@@ -1,4 +1,4 @@
-import type { Entry, EntryInput } from '../shared/model';
+import type { Entry, EntryInput, ReceiptDetails } from '../shared/model';
 import { centsToInput, parseAmountToCents } from '../shared/money';
 import { readLastLabels } from './lastUsed';
 
@@ -21,6 +21,17 @@ export function draftFrom(entry: Entry): Draft {
 
 export function copyOf(entry: Entry): Draft {
   return { ...draftFrom(entry), entryDate: today() };
+}
+
+export function fillBlanks(draft: Draft, details: ReceiptDetails): Draft {
+  const hasDefaultDate = draft.entryDate === today();
+  return {
+    ...draft,
+    amount: draft.amount || centsToInput(details.amountCents),
+    vendor: draft.vendor || details.vendor,
+    description: draft.description || details.description,
+    entryDate: (hasDefaultDate && details.entryDate) || draft.entryDate,
+  };
 }
 
 export function draftProblem(draft: Draft, hasReceipt: boolean): string | null {

@@ -1,4 +1,13 @@
-import type { Entry, EntryInput, EntryPage, Lists, NamedItem, SaveResult } from '../shared/model';
+import type {
+  Entry,
+  EntryInput,
+  EntryPage,
+  Features,
+  Lists,
+  NamedItem,
+  ReceiptDetails,
+  SaveResult,
+} from '../shared/model';
 
 export type ListName = 'buildings' | 'categories';
 
@@ -43,6 +52,7 @@ async function putJson<T>(path: string, body: unknown): Promise<T> {
 }
 
 export const api = {
+  features: () => getJson<Features>('/features'),
   lists: () => getJson<Lists>('/lists'),
   saveListItem: (list: ListName, item: NamedItem) => putJson<NamedItem>(`/${list}/${item.id}`, { name: item.name }),
   entries: (query: URLSearchParams) => getJson<EntryPage>(`/entries?${query}`),
@@ -51,6 +61,11 @@ export const api = {
   saveEntry: (id: string, input: EntryInput) => putJson<SaveResult>(`/entries/${id}`, input),
   deleteEntry: (id: string) => send(`/entries/${id}`, { method: 'DELETE' }),
   restoreEntry: (id: string) => send(`/entries/${id}/restore`, { method: 'PUT' }),
+  readReceipt: async (file: { contentType: string; bytes: ArrayBuffer }, signal: AbortSignal) => {
+    const headers = { 'Content-Type': file.contentType };
+    const response = await send('/receipts/read', { method: 'POST', body: file.bytes, headers, signal });
+    return response.json() as Promise<ReceiptDetails>;
+  },
   removeReceipt: (id: string) => send(`/receipts/${id}`, { method: 'DELETE' }),
   uploadReceipt: (
     entryId: string,
