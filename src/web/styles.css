@@ -171,6 +171,27 @@ button:focus-visible,
   border-color: var(--green);
   gap: 4px;
 }
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--green);
+  border-radius: 12px;
+}
+.notice img {
+  flex: none;
+  border-radius: 10px;
+}
+.notice div {
+  flex: 1;
+  min-width: 0;
+}
+.notice p {
+  margin: 2px 0 0;
+}
 .card-top {
   display: flex;
   justify-content: space-between;

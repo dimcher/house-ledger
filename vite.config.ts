@@ -10,6 +10,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'prompt',
+      includeAssets: ['icon.svg'],
       workbox: { importScripts: ['/share-target.js'], navigateFallbackDenylist: [/^\/api\//, /^\/cdn-cgi\//] },
       manifest: {
         name: 'House Ledger',

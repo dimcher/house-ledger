@@ -7,6 +7,7 @@ import { EntryList } from './EntryList';
 import { saveLastLabels } from './lastUsed';
 import { ListsPage } from './ListsPage';
 import { queueEntry } from './outbox';
+import { Notice } from './Notice';
 import type { PendingReceipt } from './outboxStore';
 import { PendingList } from './PendingList';
 import { ReportPage } from './ReportPage';
@@ -96,14 +97,20 @@ export function App() {
       <TabBar tab={tab} onChange={changeTab} />
       <main>
         {applyUpdate && (
-          <button className="link" onClick={applyUpdate}>
-            A new version is ready. Tap to update.
-          </button>
+          <Notice
+            title="A new version is ready"
+            text="Save your entry first. The app will reload."
+            action="Update"
+            onAction={applyUpdate}
+          />
         )}
-        {install && (
-          <button className="link" onClick={install}>
-            Install the app on this device
-          </button>
+        {install && !applyUpdate && (
+          <Notice
+            title="Install Ledger"
+            text="Open it from your home screen or desktop, like any other app."
+            action="Install"
+            onAction={install}
+          />
         )}
         {(isSignedOut || needsSignIn) && (
           <p className="problem">

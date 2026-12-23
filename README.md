@@ -27,7 +27,7 @@ Building and category are two separate fields. Pick a building and you see every
 **Install on a phone**
 
 - iPhone: open the site in Safari, then Share, Add to Home Screen.
-- Android: open the site in Chrome and tap **Install the app on this device**, or use menu, Install app.
+- Android: open the site in Chrome and tap **Install** on the card at the top, or use menu, Install app.
 
 On Android you can also:
 

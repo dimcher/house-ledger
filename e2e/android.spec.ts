@@ -77,7 +77,7 @@ test('opens the screen named by an icon shortcut', async ({ page }) => {
 
 test('shows the install button only when the browser offers it', async ({ page }) => {
   await page.goto('/');
-  const install = page.getByRole('button', { name: 'Install the app on this device' });
+  const install = page.getByRole('button', { name: 'Install', exact: true });
   await expect(install).toBeHidden();
   await page.evaluate(() => {
     const offer = Object.assign(new Event('beforeinstallprompt'), {
