@@ -20,6 +20,10 @@ function nameOf(items: NamedItem[], id: string | null): string | undefined {
   return items.find((item) => item.id === id)?.name;
 }
 
+function countOfEntries(count: number): string {
+  return count === 1 ? '1 entry' : `${count} entries`;
+}
+
 function TotalsBar({ page }: { page: EntryPage }) {
   const { expense, refund, income } = page.totals;
   return (
@@ -27,7 +31,7 @@ function TotalsBar({ page }: { page: EntryPage }) {
       <strong>{formatCents(expense - refund)}</strong> spent
       {refund > 0 && <span> after {formatCents(refund)} refunds</span>}
       {income > 0 && <span> · {formatCents(income)} income</span>}
-      <span> · {page.count} entries</span>
+      <span> · {countOfEntries(page.count)}</span>
       {page.count > page.entries.length && <span> (newest {page.entries.length} shown)</span>}
     </div>
   );

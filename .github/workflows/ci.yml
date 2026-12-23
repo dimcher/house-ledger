@@ -38,6 +38,9 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Test the backup and restore script
+        run: scripts/test-ledger-backup.sh
+
       - name: Build
         run: npm run build
 
