@@ -6,6 +6,7 @@ All notable changes to House Ledger are documented here.
 
 ### Added
 
+- Nightly backup of all data and receipts to a private GitHub repository, with a restore check every night. Off until it is set up.
 - Android: share a photo or PDF from another app straight into a new entry.
 - A card with an update button when a new version is ready.
 - Android: hold the app icon to jump to Add expense, Entries or Report.

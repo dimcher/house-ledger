@@ -10,7 +10,7 @@ Building and category are two separate fields. Pick a building and you see every
 | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | ![Form with amount, building, category and a photo button](docs/screenshots/add.png) | ![All entries of one building with the total spent](docs/screenshots/entries.png) | ![Yearly totals by building and by category](docs/screenshots/report.png) |
 
-**Contents:** [What it does](#what-it-does) · [Use it](#use-it) · [How it works](#how-it-works) · [Run it on your computer](#run-it-on-your-computer) · [Put it online](#put-it-online) · [Look after the live site](#look-after-the-live-site) · [Settings](#settings) · [Limits](#limits)
+**Contents:** [What it does](#what-it-does) · [Use it](#use-it) · [How it works](#how-it-works) · [Run it on your computer](#run-it-on-your-computer) · [Put it online](#put-it-online) · [Look after the live site](#look-after-the-live-site) · [Backup](#backup) · [Settings](#settings) · [Limits](#limits)
 
 ## What it does
 
@@ -179,6 +179,30 @@ When it is on, the first receipt you add to an entry with no amount is sent to A
 | Go back to the version before                           | `npx wrangler rollback`. This does not undo database changes                   |
 | Sign out every device, for example after losing a phone | `openssl rand -base64 48 \| npx wrangler secret put SESSION_SECRET`            |
 
+## Backup
+
+Every night GitHub copies all data and receipts, including the trash, into a second private repository named `<this repository>-backup`. Then it restores the copy into an empty database and compares the two. If anything fails, it opens an issue here.
+
+The copy is not encrypted. Anyone who can open the backup repository can read it. A receipt that was copied once is never removed from it, and the git history keeps every older version of the data.
+
+**Turn it on**
+
+1. Create an empty private repository named `<this repository>-backup`, with a README so that it has a `main` branch.
+2. Make a key pair with `ssh-keygen -t ed25519 -N '' -f backup-key`. Add `backup-key.pub` to the backup repository under **Settings, Deploy keys**, with write access. Save `backup-key` in this repository as the secret `BACKUP_DEPLOY_KEY`. Then delete both files.
+3. In Cloudflare, create an API token with only **D1: Read** and **Workers KV Storage: Read**. Save it as the secret `CLOUDFLARE_BACKUP_TOKEN`. Save the account id as the secret `CLOUDFLARE_ACCOUNT_ID`.
+4. Set the variable `BACKUP_ENABLED` to `true`, then run **Nightly backup** once from the **Actions** tab.
+
+**Restore**
+
+A restore only fills an empty database. It never writes over data that is already there.
+
+1. Get the backup next to this folder: `git clone <address of the backup repository> ../ledger-backup`. For an older day, check out an older commit there.
+2. Create new storage with the two `create` commands from [Put it online](#put-it-online), under new names, and put the new ids into `wrangler.jsonc`.
+3. Run `scripts/ledger-backup.sh restore ../ledger-backup/ledger --remote`
+4. Run `npm run deploy`, then open the site and look at a few entries and receipts.
+
+To look at a backup without touching the live site, use `--local` in place of `--remote` in a fresh copy of this project, then run `npm run dev`.
+
 ## Settings
 
 | Name                                            | Where            | What it does                                              |
@@ -189,11 +213,14 @@ When it is on, the first receipt you add to an entry with no amount is sent to A
 | `ANTHROPIC_API_KEY`                             | Worker secret    | Turns on receipt reading. Optional                        |
 | `LOCAL_USER`                                    | `.dev.vars`      | Skips sign-in, on `localhost` only                        |
 | `DEPLOY_ENABLED`, `APP_URL`                     | GitHub variables | Automatic deploys, and the address to check after them    |
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub secrets   | Let GitHub deploy                                         |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub secrets   | Let GitHub deploy. The backup uses the account id too     |
+| `BACKUP_ENABLED`                                | GitHub variable  | Turns on the nightly backup                               |
+| `CLOUDFLARE_BACKUP_TOKEN`                       | GitHub secret    | Lets the backup read the data. It cannot change anything  |
+| `BACKUP_DEPLOY_KEY`                             | GitHub secret    | Lets the backup write to the backup repository            |
 
 ## Limits
 
-- **No backup outside Cloudflare yet.** Until there is one, download the yearly zip from **Report** from time to time.
+- The [backup](#backup) runs once a night, so it can miss the changes of the last day.
 - One person. There are no shared accounts.
 - A sign-in lasts 90 days, then you sign in again.
 - A receipt file can be up to 15 MB. Photos are made smaller before upload.
