@@ -3,13 +3,12 @@ import type {
   EntryInput,
   EntryPage,
   Features,
+  ListItem,
+  ListSettings,
   Lists,
-  NamedItem,
   ReceiptDetails,
   SaveResult,
 } from '../shared/model';
-
-export type ListName = 'buildings' | 'categories';
 
 export class ApiError extends Error {
   constructor(
@@ -46,15 +45,21 @@ async function getJson<T>(path: string): Promise<T> {
   return (await send(path)).json() as Promise<T>;
 }
 
-async function putJson<T>(path: string, body: unknown): Promise<T> {
+function put(path: string, body: unknown): Promise<Response> {
   const headers = { 'Content-Type': 'application/json' };
-  return (await send(path, { method: 'PUT', body: JSON.stringify(body), headers })).json() as Promise<T>;
+  return send(path, { method: 'PUT', body: JSON.stringify(body), headers });
+}
+
+async function putJson<T>(path: string, body: unknown): Promise<T> {
+  return (await put(path, body)).json() as Promise<T>;
 }
 
 export const api = {
   features: () => getJson<Features>('/features'),
-  lists: () => getJson<Lists>('/lists'),
-  saveListItem: (list: ListName, item: NamedItem) => putJson<NamedItem>(`/${list}/${item.id}`, { name: item.name }),
+  lists: async () => (await getJson<{ lists: Lists }>('/lists')).lists,
+  saveList: ({ id, ...list }: ListSettings) => put(`/lists/${id}`, list),
+  saveListItem: (listId: string, { id, ...item }: ListItem) => put(`/lists/${listId}/items/${id}`, item),
+  orderLists: (ids: string[]) => put('/list-order', { ids }),
   entries: (query: URLSearchParams) => getJson<EntryPage>(`/entries?${query}`),
   report: (query: URLSearchParams) => getJson<Entry[]>(`/report?${query}`),
   receiptFile: async (id: string): Promise<Blob> => (await send(`/receipts/${id}`)).blob(),

@@ -8,8 +8,7 @@ const empty: Draft = {
   vendor: '',
   description: '',
   entryDate: '2026-12-22',
-  buildingId: null,
-  categoryId: null,
+  labels: {},
 };
 
 beforeEach(() => vi.useFakeTimers({ now: new Date(2026, 11, 22, 12) }));

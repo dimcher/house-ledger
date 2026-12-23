@@ -1,22 +1,19 @@
 import { useEffect, useState } from 'react';
-import type { Entry, Lists } from '../shared/model';
+import type { Entry, Labels, List, Lists } from '../shared/model';
 import { formatCents } from '../shared/money';
-import { linesBy, totalLine, type ReportLine } from '../shared/report';
+import { linesBy, totalLine, usedLists, type ReportLine } from '../shared/report';
 import { api } from './api';
 import { LabelSelect } from './LabelSelect';
+import { LabelFilters } from './LabelSelects';
 import { downloadCsv, downloadZipWithReceipts } from './reportFiles';
+import { toQuery } from './useEntries';
 import { recentYears } from './years';
 
-type Choice = { building: string | null; category: string | null; year: string | null };
+type Choice = { labels: Labels; year: string };
 type Loaded = { query: string; entries: Entry[] };
 
 function thisYear(): Choice {
-  return { building: null, category: null, year: String(new Date().getFullYear()) };
-}
-
-function toQuery(choice: Choice): string {
-  const filled = Object.entries(choice).filter((pair): pair is [string, string] => Boolean(pair[1]));
-  return new URLSearchParams(filled).toString();
+  return { labels: {}, year: String(new Date().getFullYear()) };
 }
 
 function useReport(query: string, version: number) {
@@ -41,9 +38,9 @@ function useReport(query: string, version: number) {
   return { entries: loaded?.query === query ? loaded.entries : null, hasFailed: failedQuery === query };
 }
 
-function reportTitle({ building, category, year }: Choice, lists: Lists): string {
-  const name = [...lists.buildings, ...lists.categories]
-    .filter((item) => item.id === building || item.id === category)
+function reportTitle({ labels, year }: Choice, lists: Lists): string {
+  const name = lists
+    .flatMap((list) => list.items.filter((item) => labels[list.id]?.includes(item.id)))
     .map((item) => item.name);
   return ['report', ...name, year]
     .filter(Boolean)
@@ -61,7 +58,7 @@ function LineRow({ line }: { line: ReportLine }) {
   );
 }
 
-function LineTable({ title, lines, total }: { title: string; lines: ReportLine[]; total: ReportLine }) {
+function LineTable({ title, lines, total }: { title: string; lines: ReportLine[]; total?: ReportLine }) {
   return (
     <table>
       <thead>
@@ -76,9 +73,11 @@ function LineTable({ title, lines, total }: { title: string; lines: ReportLine[]
           <LineRow key={line.name} line={line} />
         ))}
       </tbody>
-      <tfoot>
-        <LineRow line={total} />
-      </tfoot>
+      {total && (
+        <tfoot>
+          <LineRow line={total} />
+        </tfoot>
+      )}
     </table>
   );
 }
@@ -112,57 +111,50 @@ function DownloadButtons({ entries, lists, title }: { entries: Entry[]; lists: L
   );
 }
 
+function ListTable({ list, lists, entries }: { list: List; lists: Lists; entries: Entry[] }) {
+  const lines = linesBy(list, entries, lists);
+  if (!list.allowsMany) return <LineTable title={list.name} lines={lines} total={totalLine(entries)} />;
+  return (
+    <>
+      <LineTable title={list.name} lines={lines} />
+      <p className="muted">An entry can have several of these, so do not add these rows together.</p>
+    </>
+  );
+}
+
 function ReportBody({ entries, lists, title }: { entries: Entry[]; lists: Lists; title: string }) {
   if (entries.length === 0) return <p className="muted">Nothing to report yet.</p>;
-  const total = totalLine(entries);
+  const used = usedLists(lists, entries);
   const unfinished = entries.filter((entry) => entry.amountCents === null).length;
   return (
     <>
       {unfinished > 0 && <p className="problem">{unfinished} in the Inbox with no amount, so not in these totals.</p>}
-      <LineTable
-        title="Building"
-        lines={linesBy('buildingId', entries, lists.buildings, 'No building')}
-        total={total}
-      />
-      <LineTable
-        title="Category"
-        lines={linesBy('categoryId', entries, lists.categories, 'No category')}
-        total={total}
-      />
+      {used.length === 0 && <LineTable title="All entries" lines={[]} total={totalLine(entries)} />}
+      {used.map((list) => (
+        <ListTable key={list.id} list={list} lists={lists} entries={entries} />
+      ))}
       <p className="muted">Spent is expenses minus refunds.</p>
       <DownloadButtons entries={entries} lists={lists} title={title} />
     </>
   );
 }
 
-export function ReportPage({ lists, version }: { lists: Lists; version: number }) {
+export function ReportPage({ lists: allLists, version }: { lists: Lists; version: number }) {
+  const lists = allLists.filter((list) => !list.isHidden);
   const [choice, setChoice] = useState(thisYear);
-  const { entries, hasFailed } = useReport(toQuery(choice), version);
+  const { entries, hasFailed } = useReport(toQuery(choice).toString(), version);
   const update = (changes: Partial<Choice>) => setChoice((current) => ({ ...current, ...changes }));
 
   return (
     <section>
-      <div className="row">
-        <LabelSelect
-          label="Building"
-          emptyText="All buildings"
-          items={lists.buildings}
-          value={choice.building}
-          onChange={(building) => update({ building })}
-        />
-        <LabelSelect
-          label="Category"
-          emptyText="All categories"
-          items={lists.categories}
-          value={choice.category}
-          onChange={(category) => update({ category })}
-        />
+      <div className="row wrap">
+        <LabelFilters lists={lists} labels={choice.labels} onChange={(labels) => update({ labels })} />
         <LabelSelect
           label="Year"
           emptyText="All years"
           items={recentYears()}
           value={choice.year}
-          onChange={(year) => update({ year })}
+          onChange={(year) => update({ year: year ?? '' })}
         />
       </div>
       {hasFailed && <p className="problem">Could not load the report. Check your connection.</p>}

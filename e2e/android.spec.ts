@@ -40,7 +40,7 @@ test('attaches files shared from other apps and lets go of them after saving', a
   await entryForm(page).getByLabel('Amount').fill('12.30');
   await entryForm(page).getByLabel('Description').fill(description);
   await save(page);
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Saved/)).toBeVisible();
   await page.reload();
   await expect(entryForm(page).getByLabel('Amount')).toBeVisible();
   await expect(entryForm(page).getByText('second.pdf')).toBeHidden();

@@ -1,13 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import {
-  entryFilterSchema,
-  entryInputSchema,
-  idSchema,
-  nameSchema,
-  type EntryInput,
-  type Features,
-} from '../shared/model';
+import { idSchema, itemSchema, listOrderSchema, listSchema, type Features } from '../shared/model';
 import { finishSignIn, requireUser, startSignIn } from './auth';
 import {
   countPossibleDuplicates,
@@ -18,7 +11,17 @@ import {
   setEntryDeleted,
 } from './entries';
 import type { AppEnv } from './env';
-import { isNameTaken, listItemExists, readLists, saveListItem, type ListTable } from './lists';
+import {
+  areValidLabels,
+  canBeParentList,
+  itemNameProblem,
+  listNameProblem,
+  orderLists,
+  readLists,
+  saveList,
+  saveListItem,
+} from './lists';
+import { OLD_LIST_IDS, parseEntry, parseFilter, toOldLists, withOldFields } from './oldApp';
 import { isReadable, readDetails } from './readReceipt';
 import { readReceipt, receiptProblem, removeReceipt, storeReceipt } from './receipts';
 
@@ -40,39 +43,55 @@ function idParam(c: Context<AppEnv>, name: string): string {
   return idSchema.parse(c.req.param(name));
 }
 
-async function hasKnownLabels(db: D1Database, input: EntryInput): Promise<boolean> {
-  const [building, category] = await Promise.all([
-    listItemExists(db, 'buildings', input.buildingId),
-    listItemExists(db, 'categories', input.categoryId),
-  ]);
-  return building && category;
-}
-
-function addListRoutes(table: ListTable) {
-  app.put(`/${table}/:id`, async (c) => {
-    const item = { id: idParam(c, 'id'), ...nameSchema.parse(await c.req.json()) };
-    if (await isNameTaken(c.env.DB, table, item)) return c.json({ error: `"${item.name}" already exists` }, 409);
-    await saveListItem(c.env.DB, table, item);
-    return c.json(item);
-  });
+async function putListItem(c: Context<AppEnv>, listId: string): Promise<Response> {
+  const item = { id: idParam(c, 'id'), ...itemSchema.parse(await c.req.json()) };
+  const problem = await itemNameProblem(c.env.DB, listId, item);
+  if (problem) return c.json({ error: problem }, 409);
+  return (await saveListItem(c.env.DB, listId, item)) ? c.json(item) : c.json({ error: 'Not found' }, 404);
 }
 
 app.get('/features', (c) => c.json({ readReceipts: Boolean(c.env.ANTHROPIC_API_KEY) } satisfies Features));
-app.get('/lists', async (c) => c.json(await readLists(c.env.DB)));
-addListRoutes('buildings');
-addListRoutes('categories');
 
-app.get('/entries', async (c) => c.json(await findEntries(c.env.DB, entryFilterSchema.parse(c.req.query()))));
+app.get('/lists', async (c) => {
+  const lists = await readLists(c.env.DB);
+  return c.json({ lists, ...toOldLists(lists) });
+});
+
+app.put('/list-order', async (c) => {
+  await orderLists(c.env.DB, listOrderSchema.parse(await c.req.json()).ids);
+  return c.body(null, 204);
+});
+
+app.put('/lists/:id', async (c) => {
+  const list = { id: idParam(c, 'id'), ...listSchema.parse(await c.req.json()) };
+  const problem = await listNameProblem(c.env.DB, list);
+  if (problem) return c.json({ error: problem }, 409);
+  if (list.parentListId && !(await canBeParentList(c.env.DB, list.parentListId))) {
+    return c.json({ error: 'A list can only go under a list with one choice' }, 400);
+  }
+  await saveList(c.env.DB, list);
+  return c.json(list);
+});
+
+app.put('/lists/:listId/items/:id', (c) => putListItem(c, idParam(c, 'listId')));
+app.put('/buildings/:id', (c) => putListItem(c, OLD_LIST_IDS.buildings));
+app.put('/categories/:id', (c) => putListItem(c, OLD_LIST_IDS.categories));
+
+app.get('/entries', async (c) => {
+  const page = await findEntries(c.env.DB, parseFilter(c.req.query()));
+  return c.json({ ...page, entries: page.entries.map(withOldFields) });
+});
 
 app.get('/report', async (c) => {
-  const { building, category, year } = entryFilterSchema.parse(c.req.query());
-  return c.json(await findAllEntries(c.env.DB, { building, category, year, view: 'active' }));
+  const { labels, year } = parseFilter(c.req.query());
+  const entries = await findAllEntries(c.env.DB, { labels, year, view: 'active' });
+  return c.json(entries.map(withOldFields));
 });
 
 app.put('/entries/:id', async (c) => {
   const id = idParam(c, 'id');
-  const input = entryInputSchema.parse(await c.req.json());
-  if (!(await hasKnownLabels(c.env.DB, input))) return c.json({ error: 'Unknown building or category' }, 400);
+  const input = parseEntry(await c.req.json());
+  if (!(await areValidLabels(c.env.DB, input.labels))) return c.json({ error: 'Unknown name from a list' }, 400);
   await saveEntry(c.env.DB, id, input);
   return c.json({ possibleDuplicates: await countPossibleDuplicates(c.env.DB, id, input) });
 });

@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react';
-import type { EntryPage, EntryView } from '../shared/model';
+import type { EntryPage, EntryView, Labels } from '../shared/model';
 import { api } from './api';
 
-export type Filters = { building: string | null; category: string | null; year: string; q: string; view: EntryView };
+export type Filters = { labels: Labels; year: string; q: string; view: EntryView };
 
 const SEARCH_DELAY_MS = 250;
 
-function toQuery(filters: Filters): URLSearchParams {
-  const filled = Object.entries(filters).filter((pair): pair is [string, string] => Boolean(pair[1]));
+export function toQuery({ labels, ...rest }: Partial<Filters>): URLSearchParams {
+  const itemIds = Object.values(labels ?? {})
+    .flatMap((ids) => ids ?? [])
+    .join(',');
+  const filled = Object.entries({ ...rest, labels: itemIds }).filter((pair): pair is [string, string] =>
+    Boolean(pair[1]),
+  );
   return new URLSearchParams(filled);
 }
 

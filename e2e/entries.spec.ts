@@ -1,10 +1,10 @@
-import { addEntry, attachPhoto, entryForm, expect, openTab, save, test } from './ledger';
+import { addEntry, attachPhoto, entryForm, expect, labelled, openTab, save, test } from './ledger';
 
 test('records an expense with a photo and remembers the building', async ({ page, labels }) => {
   await page.goto('/');
   const form = entryForm(page);
   await form.getByLabel('Building').selectOption({ label: labels.building });
-  await form.getByLabel('Category').selectOption({ label: labels.home });
+  await form.getByRole('combobox', { name: 'Category', exact: true }).selectOption({ label: labels.home });
   await attachPhoto(page);
   await form.getByLabel('Amount').fill('1,045.90');
   await form.getByLabel('Description').fill('Paint');
@@ -22,14 +22,14 @@ test('records an expense with a photo and remembers the building', async ({ page
 
 test('shows one building across every category, then only one category', async ({ page, request, labels }) => {
   const { buildingId, homeId, taxesId } = labels;
-  await addEntry(request, { buildingId, categoryId: homeId, amountCents: 10_000 });
-  await addEntry(request, { buildingId, categoryId: taxesId, amountCents: 5_410 });
+  await addEntry(request, { ...labelled(buildingId, homeId), amountCents: 10_000 });
+  await addEntry(request, { ...labelled(buildingId, taxesId), amountCents: 5_410 });
   await page.goto('/');
   await openTab(page, 'Entries');
   const filters = page.locator('main > section').last();
   await filters.getByLabel('Building').selectOption({ label: labels.building });
   await expect(page.locator('.totals')).toContainText('$154.10');
-  await filters.getByLabel('Category').selectOption({ label: labels.home });
+  await filters.getByRole('combobox', { name: 'Category', exact: true }).selectOption({ label: labels.home });
   await expect(page.locator('.totals')).toContainText('$100.00');
 });
 
