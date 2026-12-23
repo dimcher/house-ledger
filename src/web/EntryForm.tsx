@@ -1,11 +1,21 @@
 import { useState, type FormEvent } from 'react';
-import { ENTRY_TYPES, type EntryInput, type EntryType, type Lists, type Receipt } from '../shared/model';
+import { choose, withItem } from '../shared/choices';
+import {
+  ENTRY_TYPES,
+  type EntryInput,
+  type EntryType,
+  type List,
+  type ListItem,
+  type Lists,
+  type Receipt,
+} from '../shared/model';
 import { draftProblem, fillBlanks, toInput, type Draft } from './draft';
-import { LabelSelect } from './LabelSelect';
+import { LabelFields } from './LabelSelects';
 import type { PendingReceipt } from './outboxStore';
 import { ReceiptPicker } from './ReceiptPicker';
 import { SavedReceipts } from './SavedReceipts';
 import { forgetShared } from './sharedReceipts';
+import { useAddName } from './useAddName';
 import { useReceiptReader, type ReaderStatus } from './useReceiptReader';
 
 type Props = {
@@ -15,7 +25,13 @@ type Props = {
   lists: Lists;
   canReadReceipts: boolean;
   onSave: (input: EntryInput, receipts: PendingReceipt[]) => Promise<void>;
+  onListsChanged: () => Promise<void>;
 };
+
+function withChoice(draft: Draft, lists: Lists, list: List, item: ListItem): Draft {
+  const before = list.allowsMany ? (draft.labels[list.id] ?? []).filter((id) => id !== item.id) : [];
+  return { ...draft, labels: choose(withItem(lists, list.id, item), draft.labels, list, [...before, item.id]) };
+}
 
 const TYPE_NAMES: Record<EntryType, string> = { expense: 'Expense', income: 'Income', refund: 'Refund' };
 
@@ -26,7 +42,8 @@ const READER_TEXT: Record<ReaderStatus, string> = {
   failed: 'Could not read the receipt. Type the amount yourself.',
 };
 
-export function EntryForm({ initial, takesShared, savedReceipts, lists, canReadReceipts, onSave }: Props) {
+export function EntryForm(props: Props) {
+  const { initial, takesShared, savedReceipts, lists, canReadReceipts, onSave, onListsChanged } = props;
   const [draft, setDraft] = useState(initial);
   const [receipts, setReceipts] = useState<PendingReceipt[]>([]);
   const [problem, setProblem] = useState('');
@@ -34,6 +51,9 @@ export function EntryForm({ initial, takesShared, savedReceipts, lists, canReadR
   const [isSaving, setIsSaving] = useState(false);
   const update = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }));
   const reader = useReceiptReader(canReadReceipts, (details) => setDraft((current) => fillBlanks(current, details)));
+
+  const pickItem = (list: List, item: ListItem) => setDraft((current) => withChoice(current, lists, list, item));
+  const { problem: nameProblem, addName } = useAddName(lists, draft.labels, pickItem, onListsChanged);
 
   const addReceipts = (added: PendingReceipt[]) => {
     setReceipts((current) => [...current, ...added]);
@@ -91,22 +111,19 @@ export function EntryForm({ initial, takesShared, savedReceipts, lists, canReadR
             onChange={(event) => update({ amount: event.target.value })}
           />
         </label>
-        <div className="row">
-          <LabelSelect
-            label="Building"
-            emptyText="No building"
-            items={lists.buildings}
-            value={draft.buildingId}
-            onChange={(buildingId) => update({ buildingId })}
-          />
-          <LabelSelect
-            label="Category"
-            emptyText="No category"
-            items={lists.categories}
-            value={draft.categoryId}
-            onChange={(categoryId) => update({ categoryId })}
+        <div className="row wrap">
+          <LabelFields
+            lists={lists}
+            labels={draft.labels}
+            onChange={(labels) => update({ labels })}
+            onAddNew={addName}
           />
         </div>
+        {nameProblem && (
+          <p className="problem" role="alert">
+            {nameProblem}
+          </p>
+        )}
         <label>
           Description
           <input

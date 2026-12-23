@@ -1,7 +1,7 @@
-import type { Entry, Lists, NamedItem, Receipt } from './model';
+import { itemPath } from './choices';
+import { REPORT_COLUMNS, type Entry, type List, type Lists, type Receipt } from './model';
 
 export type ReportLine = { name: string; spentCents: number; incomeCents: number };
-type Label = 'buildingId' | 'categoryId';
 
 const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -11,10 +11,13 @@ const EXTENSIONS: Record<string, string> = {
   'image/heif': 'heif',
   'application/pdf': 'pdf',
 };
-const CSV_HEADER = ['Date', 'Type', 'Amount', 'Building', 'Category', 'Vendor', 'Description', 'Receipt files'];
 
-function nameOf(items: NamedItem[], id: string | null): string {
-  return items.find((item) => item.id === id)?.name ?? '';
+export function labelName(entry: Entry, list: List): string {
+  const chosen = entry.labels[list.id] ?? [];
+  return list.items
+    .filter((item) => chosen.includes(item.id))
+    .map((item) => item.name)
+    .join(', ');
 }
 
 function spentCents({ type, amountCents }: Entry): number {
@@ -35,11 +38,20 @@ export function totalLine(entries: Entry[]): ReportLine {
   return toLine('Total', entries);
 }
 
-export function linesBy(label: Label, entries: Entry[], items: NamedItem[], emptyName: string): ReportLine[] {
-  return [...items, { id: null, name: emptyName }].flatMap(({ id, name }) => {
-    const matching = entries.filter((entry) => entry[label] === id);
-    return matching.length > 0 ? [toLine(name, matching)] : [];
-  });
+export function linesBy(list: List, entries: Entry[], lists: Lists): ReportLine[] {
+  const chosenIn = (entry: Entry) => entry.labels[list.id] ?? [];
+  const groups = [
+    ...list.items.map((item) => ({
+      name: itemPath(lists, list, item),
+      matching: entries.filter((entry) => chosenIn(entry).includes(item.id)),
+    })),
+    { name: 'None', matching: entries.filter((entry) => chosenIn(entry).length === 0) },
+  ];
+  return groups.filter(({ matching }) => matching.length > 0).map(({ name, matching }) => toLine(name, matching));
+}
+
+export function usedLists(lists: Lists, entries: Entry[]): Lists {
+  return lists.filter((list) => entries.some((entry) => (entry.labels[list.id] ?? []).length > 0));
 }
 
 function safeFilePart(text: string): string {
@@ -70,8 +82,7 @@ function csvRow(entry: Entry, lists: Lists): string[] {
     entry.entryDate,
     entry.type,
     entry.amountCents === null ? '' : (entry.amountCents / 100).toFixed(2),
-    nameOf(lists.buildings, entry.buildingId),
-    nameOf(lists.categories, entry.categoryId),
+    ...lists.map((list) => labelName(entry, list)),
     entry.vendor,
     entry.description,
     entry.receipts.map((receipt) => receiptFileName(entry, receipt)).join('; '),
@@ -79,6 +90,7 @@ function csvRow(entry: Entry, lists: Lists): string[] {
 }
 
 export function toCsv(entries: Entry[], lists: Lists): string {
-  const rows = [CSV_HEADER, ...entries.map((entry) => csvRow(entry, lists))];
+  const header = [...REPORT_COLUMNS.beforeLists, ...lists.map((list) => list.name), ...REPORT_COLUMNS.afterLists];
+  const rows = [header, ...entries.map((entry) => csvRow(entry, lists))];
   return '\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

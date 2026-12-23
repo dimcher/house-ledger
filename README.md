@@ -4,7 +4,7 @@
 
 A small private app to record house expenses with receipts. It works in the browser and installs on iPhone and Android.
 
-Building and category are two separate fields. Pick a building and you see everything spent on it, across all categories.
+Category, subcategory, building, cost type and tags are separate lists. Pick a building and you see everything spent on it, across all categories. You can rename or hide any list and add your own.
 
 | Add an expense                                                                       | See one building                                                                  | Yearly report                                                             |
 | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -15,7 +15,7 @@ Building and category are two separate fields. Pick a building and you see every
 ## What it does
 
 - Records expenses, income and refunds, with photo or PDF receipts.
-- Filters by building, category and year, and searches vendor and description.
+- Filters by any list and year, and searches vendor and description.
 - Makes a yearly report, with a CSV download and a zip that also holds the receipts.
 - Works with no signal. Entries wait on the phone and upload later.
 - Keeps a receipt saved without an amount in an inbox, to finish later.
@@ -37,8 +37,8 @@ On Android you can also:
 **First time**
 
 1. Tap **Sign in with Google**.
-2. In **Lists**, add your buildings and categories.
-3. In **Add**, take a photo of the receipt, type the amount, pick the building and category, and save.
+2. In **Add**, take a photo of the receipt, type the amount, and pick a name from each list, or **+ Add new…** if it is not there yet. Every list can stay empty.
+3. In **Lists**, rename or hide names, change the order, or make a new list.
 
 **At tax time:** open **Report**, pick the building and year, and download the zip.
 

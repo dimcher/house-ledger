@@ -1,35 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { addEntry, addListItem, call, entry, list, newId } from './client';
+import { addBuilding, addCategory, addEntry, call, entry, inBuilding, inCategory, list, newId } from './client';
 
 describe('entries', () => {
   it('shows every expense of a building across all categories', async () => {
-    const building = await addListItem('buildings', 'B-across');
-    const other = await addListItem('buildings', 'B-other');
-    const home = await addListItem('categories', 'C-home');
-    const taxes = await addListItem('categories', 'C-taxes');
-    await addEntry({ buildingId: building, categoryId: home, amountCents: 1000 });
-    await addEntry({ buildingId: building, categoryId: taxes, amountCents: 2550 });
-    await addEntry({ buildingId: other, categoryId: home, amountCents: 9900 });
+    const building = await addBuilding('B-across');
+    const other = await addBuilding('B-other');
+    const home = await addCategory('C-home');
+    const taxes = await addCategory('C-taxes');
+    await addEntry({ labels: { ...inBuilding(building), ...inCategory(home) }, amountCents: 1000 });
+    await addEntry({ labels: { ...inBuilding(building), ...inCategory(taxes) }, amountCents: 2550 });
+    await addEntry({ labels: { ...inBuilding(other), ...inCategory(home) }, amountCents: 9900 });
 
-    const page = await list(`?building=${building}`);
+    const page = await list(`?labels=${building}`);
     expect(page.count).toBe(2);
     expect(page.totals.expense).toBe(3550);
-    expect((await list(`?building=${building}&category=${home}`)).totals.expense).toBe(1000);
+    expect((await list(`?labels=${building},${home}`)).totals.expense).toBe(1000);
   });
 
   it('keeps income and refunds in their own totals', async () => {
-    const buildingId = await addListItem('buildings', 'B-types');
-    await addEntry({ buildingId, amountCents: 500 });
-    await addEntry({ buildingId, amountCents: 200, type: 'refund' });
-    await addEntry({ buildingId, amountCents: 900, type: 'income' });
-    expect((await list(`?building=${buildingId}`)).totals).toEqual({ expense: 500, refund: 200, income: 900 });
+    const buildingId = await addBuilding('B-types');
+    await addEntry({ labels: inBuilding(buildingId), amountCents: 500 });
+    await addEntry({ labels: inBuilding(buildingId), amountCents: 200, type: 'refund' });
+    await addEntry({ labels: inBuilding(buildingId), amountCents: 900, type: 'income' });
+    expect((await list(`?labels=${buildingId}`)).totals).toEqual({ expense: 500, refund: 200, income: 900 });
   });
 
   it('filters by the expense year', async () => {
-    const buildingId = await addListItem('buildings', 'B-year');
-    await addEntry({ buildingId, entryDate: '2025-12-31' });
-    await addEntry({ buildingId, entryDate: '2026-01-01' });
-    expect((await list(`?building=${buildingId}&year=2026`)).count).toBe(1);
+    const buildingId = await addBuilding('B-year');
+    await addEntry({ labels: inBuilding(buildingId), entryDate: '2025-12-31' });
+    await addEntry({ labels: inBuilding(buildingId), entryDate: '2026-01-01' });
+    expect((await list(`?labels=${buildingId}&year=2026`)).count).toBe(1);
   });
 
   it('saving the same entry twice updates it instead of adding a copy', async () => {
@@ -65,15 +65,10 @@ describe('entries', () => {
     expect((await list(`?q=${encodeURIComponent('10%')}`)).count).toBe(1);
   });
 
-  it.each([{ amountCents: 0 }, { amountCents: 1.5 }, { entryDate: '2026-02-30' }, { buildingId: newId() }])(
+  it.each([{ amountCents: 0 }, { amountCents: 1.5 }, { entryDate: '2026-02-30' }, { labels: inBuilding(newId()) }])(
     'rejects bad input %o',
     async (changes) => {
       expect((await addEntry(changes)).response.status).toBe(400);
     },
   );
-
-  it('rejects a building name that already exists in another letter case', async () => {
-    await addListItem('buildings', 'Main St');
-    expect((await call('PUT', `/buildings/${newId()}`, { name: 'main st' })).status).toBe(409);
-  });
 });

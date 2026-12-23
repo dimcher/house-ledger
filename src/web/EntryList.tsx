@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import type { Entry, EntryPage, EntryView, Lists, NamedItem } from '../shared/model';
+import type { Entry, EntryPage, EntryView, Lists } from '../shared/model';
 import { formatCents } from '../shared/money';
+import { labelName } from '../shared/report';
 import { LabelSelect } from './LabelSelect';
+import { LabelFilters } from './LabelSelects';
 import { recentYears } from './years';
 import { useEntries, type Filters } from './useEntries';
 
@@ -14,11 +16,7 @@ export type EntryActions = {
 type Props = EntryActions & { lists: Lists; version: number };
 
 const VIEW_NAMES: Record<EntryView, string> = { active: 'All', inbox: 'Inbox', trash: 'Trash' };
-const START_FILTERS: Filters = { building: null, category: null, year: '', q: '', view: 'active' };
-
-function nameOf(items: NamedItem[], id: string | null): string | undefined {
-  return items.find((item) => item.id === id)?.name;
-}
+const START_FILTERS: Filters = { labels: {}, year: '', q: '', view: 'active' };
 
 function countOfEntries(count: number): string {
   return count === 1 ? '1 entry' : `${count} entries`;
@@ -62,21 +60,8 @@ function FilterBar({
   return (
     <>
       <ViewTabs view={filters.view} onChange={(view) => update({ view })} />
-      <div className="row">
-        <LabelSelect
-          label="Building"
-          emptyText="All buildings"
-          items={lists.buildings}
-          value={filters.building}
-          onChange={(building) => update({ building })}
-        />
-        <LabelSelect
-          label="Category"
-          emptyText="All categories"
-          items={lists.categories}
-          value={filters.category}
-          onChange={(category) => update({ category })}
-        />
+      <div className="row wrap">
+        <LabelFilters lists={lists} labels={filters.labels} onChange={(labels) => update({ labels })} />
         <LabelSelect
           label="Year"
           emptyText="All years"
@@ -119,7 +104,7 @@ function EntryCard({
   isTrash: boolean;
   actions: EntryActions;
 }) {
-  const labels = [nameOf(lists.categories, entry.categoryId), nameOf(lists.buildings, entry.buildingId)];
+  const labels = lists.filter((list) => !list.isHidden).map((list) => labelName(entry, list));
   const details = [entry.entryDate, ...labels, entry.type === 'expense' ? undefined : entry.type];
   return (
     <li className="card">

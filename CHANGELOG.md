@@ -6,6 +6,8 @@ All notable changes to House Ledger are documented here.
 
 ### Added
 
+- Your own lists: category, subcategory, building, cost type and tags to start with. Rename, hide or reorder them, or make new ones.
+- Add a missing name straight from the dropdown on the Add screen.
 - Nightly backup of all data and receipts to a private GitHub repository, with a restore check every night. Off until it is set up.
 - Android: share a photo or PDF from another app straight into a new entry.
 - A card with an update button when a new version is ready.

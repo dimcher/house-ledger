@@ -1,31 +1,35 @@
 import { test as base, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import type { EntryInput } from '../src/shared/model';
+import { BUILDING_LIST_ID, CATEGORY_LIST_ID, type EntryInput } from '../src/shared/model';
 
 export const PHOTO = 'public/icon-512.png';
 
 type Labels = { building: string; buildingId: string; home: string; homeId: string; taxes: string; taxesId: string };
 
-async function addLabel(request: APIRequestContext, list: 'buildings' | 'categories', name: string): Promise<string> {
+async function addLabel(request: APIRequestContext, listId: string, name: string): Promise<string> {
   const id = crypto.randomUUID();
-  const response = await request.put(`/api/${list}/${id}`, { data: { name } });
+  const response = await request.put(`/api/lists/${listId}/items/${id}`, { data: { name } });
   expect(response.ok()).toBe(true);
   return id;
+}
+
+export function labelled(buildingId: string, categoryId: string): Pick<EntryInput, 'labels'> {
+  return { labels: { [BUILDING_LIST_ID]: [buildingId], [CATEGORY_LIST_ID]: [categoryId] } };
 }
 
 async function addLabels(request: APIRequestContext): Promise<Labels> {
   const tag = crypto.randomUUID().slice(0, 8);
   const [building, home, taxes] = [`9459 ${tag}`, `Home ${tag}`, `Taxes ${tag}`];
   const [buildingId, homeId, taxesId] = await Promise.all([
-    addLabel(request, 'buildings', building),
-    addLabel(request, 'categories', home),
-    addLabel(request, 'categories', taxes),
+    addLabel(request, BUILDING_LIST_ID, building),
+    addLabel(request, CATEGORY_LIST_ID, home),
+    addLabel(request, CATEGORY_LIST_ID, taxes),
   ]);
   return { building, buildingId, home, homeId, taxes, taxesId };
 }
 
 export async function addEntry(request: APIRequestContext, changes: Partial<EntryInput>): Promise<string> {
   const id = crypto.randomUUID();
-  const blank = { type: 'expense', amountCents: null, vendor: '', description: '', categoryId: null, buildingId: null };
+  const blank = { type: 'expense', amountCents: null, vendor: '', description: '', labels: {} };
   const entryDate = `${new Date().getFullYear()}-01-15`;
   const response = await request.put(`/api/entries/${id}`, { data: { ...blank, entryDate, ...changes } });
   expect(response.ok()).toBe(true);

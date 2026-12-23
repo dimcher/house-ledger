@@ -66,7 +66,7 @@ export function App() {
     const { id } = editing;
     await queueEntry(id, input, receipts);
     await forgetShared(receipts.map((receipt) => receipt.id));
-    saveLastLabels({ buildingId: input.buildingId, categoryId: input.categoryId });
+    saveLastLabels(input.labels);
     setEditing(newEntry());
     setMessage('Saved');
     const report = await upload();
@@ -132,6 +132,7 @@ export function App() {
             lists={lists}
             canReadReceipts={readReceipts}
             onSave={save}
+            onListsChanged={reload}
           />
         </div>
         {tab === 'entries' && (

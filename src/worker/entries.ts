@@ -6,17 +6,20 @@ import {
   type EntryPage,
   type EntryType,
   type EntryView,
+  type Labels,
   type Receipt,
   type Totals,
 } from '../shared/model';
 
-type EntryRow = Omit<Entry, 'receipts'> & { receiptsJson: string };
+type EntryRow = Omit<Entry, 'receipts' | 'labels'> & { receiptsJson: string; labelsJson: string };
 type TotalRow = { type: EntryType; cents: number; count: number };
 type Where = { sql: string; params: string[] };
 
 const ENTRY_COLUMNS = `
   e.id, e.type, e.amount_cents AS amountCents, e.entry_date AS entryDate, e.vendor, e.description,
-  e.category_id AS categoryId, e.building_id AS buildingId,
+  (SELECT json_group_object(chosen.list_id, json(chosen.ids))
+     FROM (SELECT l.list_id, json_group_array(l.item_id) AS ids
+             FROM entry_labels l WHERE l.entry_id = e.id GROUP BY l.list_id) chosen) AS labelsJson,
   (SELECT json_group_array(json_object('id', r.id, 'filename', r.filename, 'contentType', r.content_type))
      FROM receipts r WHERE r.entry_id = e.id AND r.deleted_at IS NULL) AS receiptsJson`;
 
@@ -38,17 +41,22 @@ function searchCondition(text: string): Where {
   };
 }
 
+function labelCondition(itemId: string): Where {
+  return {
+    sql: 'EXISTS (SELECT 1 FROM entry_labels l WHERE l.entry_id = e.id AND l.item_id = ?)',
+    params: [itemId],
+  };
+}
+
 function buildWhere(filter: EntryFilter): Where {
-  const parts: Where[] = [{ sql: VIEW_CONDITIONS[filter.view], params: [] }];
-  if (filter.building) parts.push({ sql: 'e.building_id = ?', params: [filter.building] });
-  if (filter.category) parts.push({ sql: 'e.category_id = ?', params: [filter.category] });
+  const parts: Where[] = [{ sql: VIEW_CONDITIONS[filter.view], params: [] }, ...filter.labels.map(labelCondition)];
   if (filter.year) parts.push({ sql: 'e.entry_date LIKE ?', params: [`${filter.year}-%`] });
   if (filter.q) parts.push(searchCondition(filter.q));
   return { sql: parts.map((part) => part.sql).join(' AND '), params: parts.flatMap((part) => part.params) };
 }
 
-function toEntry({ receiptsJson, ...entry }: EntryRow): Entry {
-  return { ...entry, receipts: JSON.parse(receiptsJson) as Receipt[] };
+function toEntry({ receiptsJson, labelsJson, ...entry }: EntryRow): Entry {
+  return { ...entry, labels: JSON.parse(labelsJson) as Labels, receipts: JSON.parse(receiptsJson) as Receipt[] };
 }
 
 function toTotals(rows: TotalRow[]): Totals {
@@ -89,27 +97,35 @@ export async function findAllEntries(db: D1Database, filter: EntryFilter): Promi
   return results.map(toEntry);
 }
 
-export async function saveEntry(db: D1Database, id: string, input: EntryInput): Promise<void> {
-  await db
+function upsertEntry(db: D1Database, id: string, input: EntryInput): D1PreparedStatement {
+  return db
     .prepare(
-      `INSERT INTO entries (id, type, amount_cents, entry_date, vendor, description, category_id, building_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO entries (id, type, amount_cents, entry_date, vendor, description)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          type = excluded.type, amount_cents = excluded.amount_cents, entry_date = excluded.entry_date,
-         vendor = excluded.vendor, description = excluded.description, category_id = excluded.category_id,
-         building_id = excluded.building_id, updated_at = CURRENT_TIMESTAMP`,
+         vendor = excluded.vendor, description = excluded.description, updated_at = CURRENT_TIMESTAMP`,
     )
-    .bind(
-      id,
-      input.type,
-      input.amountCents,
-      input.entryDate,
-      input.vendor,
-      input.description,
-      input.categoryId,
-      input.buildingId,
-    )
-    .run();
+    .bind(id, input.type, input.amountCents, input.entryDate, input.vendor, input.description);
+}
+
+function replaceLabels(db: D1Database, id: string, labels: Labels): D1PreparedStatement[] {
+  const json = JSON.stringify(labels);
+  return [
+    db
+      .prepare('DELETE FROM entry_labels WHERE entry_id = ? AND list_id IN (SELECT key FROM json_each(?))')
+      .bind(id, json),
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO entry_labels (entry_id, list_id, item_id)
+         SELECT ?, chosen.key, label.value FROM json_each(?) chosen JOIN json_each(chosen.value) label`,
+      )
+      .bind(id, json),
+  ];
+}
+
+export async function saveEntry(db: D1Database, id: string, input: EntryInput): Promise<void> {
+  await db.batch([upsertEntry(db, id, input), ...replaceLabels(db, id, input.labels)]);
 }
 
 export async function countPossibleDuplicates(db: D1Database, id: string, input: EntryInput): Promise<number> {

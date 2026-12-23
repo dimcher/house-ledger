@@ -11,12 +11,12 @@ function today(): string {
 }
 
 export function blankDraft(): Draft {
-  return { type: 'expense', amount: '', entryDate: today(), vendor: '', description: '', ...readLastLabels() };
+  return { type: 'expense', amount: '', entryDate: today(), vendor: '', description: '', labels: readLastLabels() };
 }
 
 export function draftFrom(entry: Entry): Draft {
-  const { type, entryDate, vendor, description, buildingId, categoryId } = entry;
-  return { type, entryDate, vendor, description, buildingId, categoryId, amount: centsToInput(entry.amountCents) };
+  const { type, entryDate, vendor, description, labels } = entry;
+  return { type, entryDate, vendor, description, labels, amount: centsToInput(entry.amountCents) };
 }
 
 export function copyOf(entry: Entry): Draft {

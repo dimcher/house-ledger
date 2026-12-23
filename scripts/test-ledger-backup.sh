@@ -15,6 +15,9 @@ source_place=(--local --persist-to "$work/source")
 target_place=(--local --persist-to "$work/target")
 photo=receipts/e1/r1
 document=receipts/e2/r2
+building_list=00000000-0000-4000-8000-000000000001
+category_list=00000000-0000-4000-8000-000000000002
+subcategory_list=00000000-0000-4000-8000-000000000003
 
 wrangler() {
     "$project/node_modules/.bin/wrangler" --cwd "$project" "$@" </dev/null >"$work/wrangler.log" 2>&1 ||
@@ -38,11 +41,14 @@ size_of() {
 make_ledger() {
     wrangler d1 migrations apply DB "${source_place[@]}"
     cat >"$work/seed.sql" <<SQL
-INSERT INTO buildings VALUES ('b1','9459'),('b2','O''Neil; "Main" St');
-INSERT INTO categories VALUES ('c1','Repairs');
-INSERT INTO entries (id, type, amount_cents, entry_date, vendor, description, category_id, building_id)
+INSERT INTO list_items (id, list_id, name) VALUES ('s1','$subcategory_list','Pipes');
+INSERT INTO list_items (id, list_id, name) VALUES
+    ('b1','$building_list','9459'),('b2','$building_list','O''Neil; "Main" St'),('c1','$category_list','Repairs');
+UPDATE list_items SET parent_id = 'c1' WHERE id = 's1';
+INSERT INTO entries (id, type, amount_cents, entry_date, vendor, description)
 VALUES ('e1','expense',199,'2026-12-23','Joe''s; DROP TABLE x;','line one
-line two 🧾 \\n -- not a comment','c1','b1');
+line two 🧾 \\n -- not a comment');
+INSERT INTO entry_labels VALUES ('e1','$building_list','b1'),('e1','$category_list','c1'),('e1','$subcategory_list','s1');
 INSERT INTO entries (id, type, entry_date, deleted_at) VALUES ('e2','refund','2026-12-22','2026-12-23');
 INSERT INTO receipts (id, entry_id, object_key, filename, content_type, size_bytes)
 VALUES ('r1','e1','$photo','a b.jpg','image/jpeg',$(size_of "$work/photo")),
@@ -79,6 +85,28 @@ round_trip() {
     echo 'ok: save, check and restore give back the same data and receipts'
 }
 
+make_first_version_ledger() {
+    cat "$project/migrations/0001_init.sql" - >"$work/first.sql" <<SQL
+CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL);
+INSERT INTO d1_migrations (name) VALUES ('0001_init.sql');
+INSERT INTO buildings VALUES ('b1','9459');
+INSERT INTO entries (id, type, amount_cents, entry_date, building_id) VALUES ('e1','expense',199,'2026-12-23','b1');
+SQL
+    wrangler d1 execute DB "$@" --yes --file "$work/first.sql"
+}
+
+backup_from_before_lists_still_works() {
+    local old=(--local --persist-to "$work/old") new=(--local --persist-to "$work/new")
+    make_first_version_ledger "${old[@]}"
+    "$backup" save "$work/old-copy" "${old[@]}"
+    "$backup" restore "$work/old-copy" "${new[@]}"
+    wrangler d1 migrations apply DB "${new[@]}"
+    wrangler d1 execute DB "${new[@]}" --json --command 'SELECT entry_id, item_id FROM entry_labels'
+    grep -q '"entry_id": "e1"' "$work/wrangler.log" && grep -q '"item_id": "b1"' "$work/wrangler.log" ||
+        fail 'a backup from before lists lost its building'
+    echo 'ok: a backup from before lists restores and updates'
+}
+
 broken_copy() {
     rm -rf "$work/broken"
     cp -R "$work/copy" "$work/broken"
@@ -101,6 +129,7 @@ lost_receipt_is_reported() {
 make_receipts
 make_ledger
 round_trip
+backup_from_before_lists_still_works
 refuses 'a database that already has data' 'The database is not empty' restore "$work/copy" "${source_place[@]}"
 
 broken_copy

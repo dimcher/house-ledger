@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import type { EntryInput, EntryPage } from '../src/shared/model';
+import { BUILDING_LIST_ID, CATEGORY_LIST_ID, type EntryInput, type EntryPage } from '../src/shared/model';
 import app from '../src/worker/index';
 
 export const newId = () => crypto.randomUUID();
@@ -9,9 +9,20 @@ export function call(method: string, path: string, body?: unknown, origin = 'htt
   return app.request(`${origin}/api${path}`, init, env);
 }
 
-export async function addListItem(table: 'buildings' | 'categories', name: string) {
+export async function addItem(listId: string, name: string, parentId: string | null = null) {
   const id = newId();
-  await call('PUT', `/${table}/${id}`, { name });
+  await call('PUT', `/lists/${listId}/items/${id}`, { name, parentId });
+  return id;
+}
+
+export const addBuilding = (name: string) => addItem(BUILDING_LIST_ID, name);
+export const addCategory = (name: string) => addItem(CATEGORY_LIST_ID, name);
+export const inBuilding = (id: string | null) => ({ [BUILDING_LIST_ID]: id === null ? [] : [id] });
+export const inCategory = (id: string | null) => ({ [CATEGORY_LIST_ID]: id === null ? [] : [id] });
+
+export async function addList(name: string) {
+  const id = newId();
+  await call('PUT', `/lists/${id}`, { name });
   return id;
 }
 
@@ -22,8 +33,7 @@ export function entry(changes: Partial<EntryInput> = {}): EntryInput {
     entryDate: '2026-05-01',
     vendor: '',
     description: '',
-    categoryId: null,
-    buildingId: null,
+    labels: {},
     ...changes,
   };
 }
