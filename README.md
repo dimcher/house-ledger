@@ -27,7 +27,12 @@ Building and category are two separate fields. Pick a building and you see every
 **Install on a phone**
 
 - iPhone: open the site in Safari, then Share, Add to Home Screen.
-- Android: open the site in Chrome, then menu, Install app.
+- Android: open the site in Chrome and tap **Install the app on this device**, or use menu, Install app.
+
+On Android you can also:
+
+- Share a receipt from Gallery, Gmail or Files: tap **Share**, then **Ledger**. It lands in a new entry. Files you share before saving go into the same entry.
+- Hold the app icon to jump to **Add expense**, **Entries** or **Report**.
 
 **First time**
 
