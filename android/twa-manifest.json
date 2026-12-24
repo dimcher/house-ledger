@@ -1,0 +1,76 @@
+{
+  "packageId": "com.dimcher.houseledger",
+  "host": "house-ledger.house-ledger.workers.dev",
+  "name": "House Ledger",
+  "launcherName": "Ledger",
+  "display": "standalone",
+  "themeColor": "#1F6F54",
+  "themeColorDark": "#1F6F54",
+  "navigationColor": "#1F6F54",
+  "navigationColorDark": "#1F6F54",
+  "navigationDividerColor": "#1F6F54",
+  "navigationDividerColorDark": "#1F6F54",
+  "backgroundColor": "#F5F6F4",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://house-ledger.house-ledger.workers.dev/icon-512.png",
+  "maskableIconUrl": "https://house-ledger.house-ledger.workers.dev/icon-512.png",
+  "monochromeIconUrl": "https://house-ledger.house-ledger.workers.dev/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./house-ledger.keystore",
+    "alias": "houseledger"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Add expense",
+      "shortName": "Add",
+      "url": "/?tab=add",
+      "chosenIconUrl": "https://house-ledger.house-ledger.workers.dev/icon-192.png"
+    },
+    {
+      "name": "Entries",
+      "shortName": "Entries",
+      "url": "/?tab=entries",
+      "chosenIconUrl": "https://house-ledger.house-ledger.workers.dev/icon-192.png"
+    },
+    {
+      "name": "Report",
+      "shortName": "Report",
+      "url": "/?tab=report",
+      "chosenIconUrl": "https://house-ledger.house-ledger.workers.dev/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://house-ledger.house-ledger.workers.dev/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 24,
+  "shareTarget": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "receipts",
+          "accept": ["image/*", "application/pdf"]
+        }
+      ]
+    }
+  },
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "displayOverride": ["window-controls-overlay"],
+  "appVersion": "1.0.0"
+}
