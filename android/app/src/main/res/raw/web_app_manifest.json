@@ -1,1 +1,40 @@
-{"name":"House Ledger","short_name":"Ledger","description":"Record house expenses with receipts","start_url":"/","display":"standalone","background_color":"#f5f6f4","theme_color":"#1f6f54","lang":"en","scope":"/","categories":["finance"],"id":"/","icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}],"shortcuts":[{"name":"Add expense","url":"/?tab=add","icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png"}]},{"name":"Entries","url":"/?tab=entries","icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png"}]},{"name":"Report","url":"/?tab=report","icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png"}]}],"share_target":{"action":"/share","method":"POST","enctype":"multipart/form-data","params":{"files":[{"name":"receipts","accept":["image/*","application/pdf"]}]}}}
+{
+  "name": "House Ledger",
+  "short_name": "Ledger",
+  "description": "Record house expenses with receipts",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f6f4",
+  "theme_color": "#1f6f54",
+  "lang": "en",
+  "scope": "/",
+  "categories": ["finance"],
+  "id": "/",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Add expense",
+      "url": "/?tab=add",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Entries",
+      "url": "/?tab=entries",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Report",
+      "url": "/?tab=report",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "files": [{ "name": "receipts", "accept": ["image/*", "application/pdf"] }] }
+  }
+}

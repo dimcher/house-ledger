@@ -62,10 +62,7 @@
       "files": [
         {
           "name": "receipts",
-          "accept": [
-            "image/*",
-            "application/pdf"
-          ]
+          "accept": ["image/*", "application/pdf"]
         }
       ]
     }
@@ -74,8 +71,6 @@
   "fingerprints": [],
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
-  "displayOverride": [
-    "window-controls-overlay"
-  ],
+  "displayOverride": ["window-controls-overlay"],
   "appVersion": "1.0.0"
 }
