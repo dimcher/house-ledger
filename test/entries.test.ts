@@ -65,6 +65,19 @@ describe('entries', () => {
     expect((await list(`?q=${encodeURIComponent('10%')}`)).count).toBe(1);
   });
 
+  it('paginates with a cursor and reports the next page', async () => {
+    const building = await addBuilding('B-paginate');
+    for (let i = 0; i < 3; i++) {
+      await addEntry({ labels: inBuilding(building), entryDate: `2026-05-0${i + 1}`, vendor: `page-${i}` });
+    }
+    const first = await list(`?labels=${building}&cursor=2026-05-02|0000-01-01 00:00:00`);
+    expect(first.entries.map((item) => item.vendor)).toEqual(['page-0']);
+    expect(first.nextCursor).toBeNull();
+    const all = await list(`?labels=${building}`);
+    expect(all.entries).toHaveLength(3);
+    expect(all.nextCursor).toBeNull();
+  });
+
   it.each([{ amountCents: 0 }, { amountCents: 1.5 }, { entryDate: '2026-02-30' }, { labels: inBuilding(newId()) }])(
     'rejects bad input %o',
     async (changes) => {

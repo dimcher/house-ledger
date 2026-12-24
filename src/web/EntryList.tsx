@@ -127,7 +127,7 @@ function EntryCard({
 
 export function EntryList({ lists, version, ...actions }: Props) {
   const [filters, setFilters] = useState(START_FILTERS);
-  const { page, problem } = useEntries(filters, version);
+  const { page, problem, loadMore, loadingMore } = useEntries(filters, version);
   return (
     <section>
       <FilterBar filters={filters} lists={lists} onChange={setFilters} />
@@ -139,6 +139,11 @@ export function EntryList({ lists, version, ...actions }: Props) {
           <EntryCard key={entry.id} entry={entry} lists={lists} isTrash={filters.view === 'trash'} actions={actions} />
         ))}
       </ul>
+      {page?.nextCursor && (
+        <button type="button" onClick={() => void loadMore()} disabled={loadingMore}>
+          {loadingMore ? 'Loading…' : 'Load more'}
+        </button>
+      )}
     </section>
   );
 }

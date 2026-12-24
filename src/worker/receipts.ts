@@ -47,6 +47,10 @@ function receiptHeaders(row: StoredReceipt): HeadersInit {
   };
 }
 
-export async function removeReceipt(db: D1Database, id: string): Promise<void> {
-  await db.prepare('UPDATE receipts SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?').bind(id).run();
+export async function removeReceipt(env: Bindings, id: string): Promise<void> {
+  const row = await env.DB.prepare('SELECT object_key FROM receipts WHERE id = ?')
+    .bind(id)
+    .first<{ object_key: string }>();
+  await env.DB.prepare('UPDATE receipts SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?').bind(id).run();
+  if (row) await env.RECEIPTS.delete(row.object_key);
 }

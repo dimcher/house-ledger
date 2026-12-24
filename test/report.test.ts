@@ -12,7 +12,13 @@ const categories: List = {
   items: [shown('h', 'Home'), { ...shown('t', 'Taxes'), isHidden: true }],
 };
 const lists = [buildings, categories];
-const saved = (changes: Partial<Entry>): Entry => ({ ...entry(), id: 'e', receipts: [], ...changes });
+const saved = (changes: Partial<Entry>): Entry => ({
+  ...entry(),
+  id: 'e',
+  createdAt: '2026-01-01 00:00:00',
+  receipts: [],
+  ...changes,
+});
 
 describe('report', () => {
   it('splits a building into categories that add up to its total', () => {

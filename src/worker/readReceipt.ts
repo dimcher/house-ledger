@@ -63,14 +63,29 @@ async function askForDetails(apiKey: string, file: FileBlock): Promise<Answer | 
   return response.stop_reason === 'end_turn' ? response.parsed_output : null;
 }
 
+async function hashBytes(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export async function readDetails(
   apiKey: string,
   contentType: string,
   bytes: ArrayBuffer,
+  cache?: KVNamespace,
 ): Promise<ReceiptDetails | null> {
+  const cacheKey = cache ? `read:${await hashBytes(bytes)}` : null;
+  if (cache && cacheKey) {
+    const cached = await cache.get(cacheKey, 'json');
+    if (cached) return cached as ReceiptDetails;
+  }
   try {
     const answer = await askForDetails(apiKey, fileBlock(contentType, bytes));
-    return answer && toDetails(answer);
+    const details = answer && toDetails(answer);
+    if (details && cache && cacheKey) {
+      await cache.put(cacheKey, JSON.stringify(details), { expirationTtl: 30 * 24 * 60 * 60 });
+    }
+    return details;
   } catch (error) {
     if (!(error instanceof Anthropic.AnthropicError)) throw error;
     console.error('Receipt reading failed:', error.message);

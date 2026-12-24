@@ -56,6 +56,7 @@ async function putJson<T>(path: string, body: unknown): Promise<T> {
 
 export const api = {
   features: () => getJson<Features>('/features'),
+  signOut: () => send('/sign-out', { method: 'POST' }),
   lists: async () => (await getJson<{ lists: Lists }>('/lists')).lists,
   saveList: ({ id, ...list }: ListSettings) => put(`/lists/${id}`, list),
   saveListItem: (listId: string, { id, ...item }: ListItem) => put(`/lists/${listId}/items/${id}`, item),

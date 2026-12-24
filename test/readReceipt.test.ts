@@ -5,7 +5,6 @@ import app from '../src/worker/index';
 
 type SentBody = { messages: [{ content: [{ type: string }] }] };
 
-const photo = new Uint8Array([1, 2, 3]);
 const withKey = { ...env, ANTHROPIC_API_KEY: 'test-key' };
 const answer = { amount: '1,245.90', date: '2026-12-20', vendor: ' Roof Co ', description: 'Roof repair' };
 
@@ -19,8 +18,11 @@ function stubAnswer(body: unknown, stopReason = 'end_turn') {
   return send;
 }
 
+let readCount = 0;
 function read(contentType = 'image/jpeg', settings: typeof env = withKey) {
-  const init = { method: 'POST', body: photo, headers: { 'Content-Type': contentType } };
+  // Distinct bytes per call so the server-side read cache never leaks between tests.
+  const bytes = new Uint8Array([1, 2, 3, ++readCount]);
+  const init = { method: 'POST', body: bytes, headers: { 'Content-Type': contentType } };
   return app.request('http://localhost/api/receipts/read', init, settings);
 }
 
@@ -52,7 +54,7 @@ it('returns cleaned details from a photo', async () => {
   });
   expect(sentFile(send)).toEqual({
     type: 'image',
-    source: { type: 'base64', media_type: 'image/jpeg', data: 'AQID' },
+    source: { type: 'base64', media_type: 'image/jpeg', data: 'AQIDAg==' },
   });
 });
 
