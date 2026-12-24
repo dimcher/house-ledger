@@ -19,6 +19,7 @@ export function toQuery({ labels, ...rest }: Partial<Filters>): URLSearchParams 
 export function useEntries(filters: Filters, version: number) {
   const [page, setPage] = useState<EntryPage | null>(null);
   const [problem, setProblem] = useState('');
+  const [loadingMore, setLoadingMore] = useState(false);
   const query = toQuery(filters).toString();
 
   useEffect(() => {
@@ -40,5 +41,20 @@ export function useEntries(filters: Filters, version: number) {
     };
   }, [query, version]);
 
-  return { page, problem };
+  const loadMore = async () => {
+    if (!page?.nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const next = await api.entries(new URLSearchParams(`${query}&cursor=${encodeURIComponent(page.nextCursor)}`));
+      setPage((current) =>
+        current ? { ...current, entries: [...current.entries, ...next.entries], nextCursor: next.nextCursor } : next,
+      );
+    } catch {
+      setProblem('Could not load more entries. Check your connection.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  return { page, problem, loadMore, loadingMore };
 }

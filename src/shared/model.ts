@@ -54,6 +54,10 @@ export const entryFilterSchema = z.object({
     .optional(),
   q: z.string().trim().max(100).optional(),
   view: z.enum(['active', 'inbox', 'trash']).default('active'),
+  cursor: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+    .optional(),
 });
 
 export type EntryType = (typeof ENTRY_TYPES)[number];
@@ -72,9 +76,9 @@ export type Lists = List[];
 /** The chosen items of each list. When saving, an empty list is cleared and a list that is left out stays as it was. */
 export type Labels = Partial<Record<string, string[]>>;
 export type Receipt = { id: string; filename: string; contentType: string };
-export type Entry = EntryInput & { id: string; receipts: Receipt[] };
+export type Entry = EntryInput & { id: string; createdAt: string; receipts: Receipt[] };
 export type Totals = Record<EntryType, number>;
-export type EntryPage = { entries: Entry[]; totals: Totals; count: number };
+export type EntryPage = { entries: Entry[]; totals: Totals; count: number; nextCursor: string | null };
 export type ReceiptDetails = Pick<EntryInput, 'amountCents' | 'vendor' | 'description'> & { entryDate: string | null };
 export type Features = { readReceipts: boolean };
 export type SaveResult = { possibleDuplicates: number };

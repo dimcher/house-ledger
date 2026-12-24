@@ -82,6 +82,11 @@ export async function finishSignIn(c: Context<AppEnv>) {
   return c.redirect('/');
 }
 
+export async function signOut(c: Context<AppEnv>) {
+  deleteCookie(c, SESSION_COOKIE, { prefix: 'host', path: '/', secure: true });
+  return c.redirect('/');
+}
+
 export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   const email = localUser(c) ?? (await sessionUser(c));
   if (!email) return c.json({ error: 'Please sign in' }, 401);

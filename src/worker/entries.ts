@@ -17,6 +17,7 @@ type Where = { sql: string; params: string[] };
 
 const ENTRY_COLUMNS = `
   e.id, e.type, e.amount_cents AS amountCents, e.entry_date AS entryDate, e.vendor, e.description,
+  e.created_at AS createdAt,
   (SELECT json_group_object(chosen.list_id, json(chosen.ids))
      FROM (SELECT l.list_id, json_group_array(l.item_id) AS ids
              FROM entry_labels l WHERE l.entry_id = e.id GROUP BY l.list_id) chosen) AS labelsJson,
@@ -52,6 +53,13 @@ function buildWhere(filter: EntryFilter): Where {
   const parts: Where[] = [{ sql: VIEW_CONDITIONS[filter.view], params: [] }, ...filter.labels.map(labelCondition)];
   if (filter.year) parts.push({ sql: 'e.entry_date LIKE ?', params: [`${filter.year}-%`] });
   if (filter.q) parts.push(searchCondition(filter.q));
+  if (filter.cursor) {
+    const [entryDate, createdAt] = filter.cursor.split('|');
+    parts.push({
+      sql: '(e.entry_date < ? OR (e.entry_date = ? AND e.created_at < ?))',
+      params: [entryDate, entryDate, createdAt],
+    });
+  }
   return { sql: parts.map((part) => part.sql).join(' AND '), params: parts.flatMap((part) => part.params) };
 }
 
@@ -69,7 +77,7 @@ export async function findEntries(db: D1Database, filter: EntryFilter): Promise<
   const entries = db
     .prepare(
       `SELECT ${ENTRY_COLUMNS} FROM entries e WHERE ${where.sql}
-       ORDER BY e.entry_date DESC, e.created_at DESC LIMIT ${LIST_LIMIT}`,
+       ORDER BY e.entry_date DESC, e.created_at DESC LIMIT ${LIST_LIMIT + 1}`,
     )
     .bind(...where.params)
     .all<EntryRow>();
@@ -81,10 +89,14 @@ export async function findEntries(db: D1Database, filter: EntryFilter): Promise<
     .bind(...where.params)
     .all<TotalRow>();
   const [entryRows, totalRows] = await Promise.all([entries, totals]);
+  const hasMore = entryRows.results.length > LIST_LIMIT;
+  const pageRows = hasMore ? entryRows.results.slice(0, LIST_LIMIT) : entryRows.results;
+  const last = pageRows[pageRows.length - 1];
   return {
-    entries: entryRows.results.map(toEntry),
+    entries: pageRows.map(toEntry),
     totals: toTotals(totalRows.results),
     count: totalRows.results.reduce((sum, row) => sum + row.count, 0),
+    nextCursor: hasMore ? `${last.entryDate}|${last.createdAt}` : null,
   };
 }
 

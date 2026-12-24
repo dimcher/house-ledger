@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { idSchema, itemSchema, listOrderSchema, listSchema, type Features } from '../shared/model';
-import { finishSignIn, requireUser, startSignIn } from './auth';
+import { finishSignIn, requireUser, signOut, startSignIn } from './auth';
 import {
   countPossibleDuplicates,
   entryExists,
@@ -29,6 +29,35 @@ const app = new Hono<AppEnv>().basePath('/api');
 
 app.get('/sign-in', startSignIn);
 app.get('/sign-in/callback', finishSignIn);
+app.post('/sign-out', signOut);
+
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.header('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  c.header(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com",
+  );
+});
+
+app.get('/health', async (c) => {
+  const checks: Record<string, boolean> = {};
+  try {
+    await c.env.DB.prepare('SELECT 1').first();
+    checks.db = true;
+  } catch {
+    checks.db = false;
+  }
+  try {
+    await c.env.RECEIPTS.get('__health__');
+    checks.kv = true;
+  } catch {
+    checks.kv = false;
+  }
+  return c.json({ ok: Object.values(checks).every(Boolean), checks, readReceipts: Boolean(c.env.ANTHROPIC_API_KEY) });
+});
 
 app.use('*', requireUser);
 
@@ -127,7 +156,7 @@ app.post('/receipts/read', async (c) => {
   const problem = receiptProblem(contentType, bytes.byteLength);
   if (problem) return c.json({ error: problem }, 400);
   if (!isReadable(contentType)) return c.json({ error: 'This kind of file cannot be read' }, 400);
-  const details = await readDetails(apiKey, contentType, bytes);
+  const details = await readDetails(apiKey, contentType, bytes, c.env.RECEIPTS);
   return details ? c.json(details) : c.json({ error: 'Could not read the receipt' }, 502);
 });
 
@@ -137,7 +166,7 @@ app.get('/receipts/:id', async (c) => {
 });
 
 app.delete('/receipts/:id', async (c) => {
-  await removeReceipt(c.env.DB, idParam(c, 'id'));
+  await removeReceipt(c.env, idParam(c, 'id'));
   return c.body(null, 204);
 });
 

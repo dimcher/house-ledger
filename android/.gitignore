@@ -3,3 +3,4 @@ build/
 app/build/
 *.idsig
 app-release-unsigned-aligned.apk
+house-ledger.keystore

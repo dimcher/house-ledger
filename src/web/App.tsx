@@ -40,6 +40,14 @@ function TabBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
           {TAB_NAMES[name]}
         </button>
       ))}
+      <button
+        type="button"
+        onClick={() => {
+          void api.signOut().then(() => window.location.reload());
+        }}
+      >
+        Sign out
+      </button>
     </nav>
   );
 }
