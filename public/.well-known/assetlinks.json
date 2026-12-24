@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.dimcher.houseledger",
+      "sha256_cert_fingerprints": [
+        "EB:95:FC:EF:2E:DE:C1:36:11:44:00:66:C8:42:36:A4:AD:93:23:87:7F:E3:6C:5C:44:10:59:A8:FD:CA:1C:A5"
+      ]
+    }
+  }
+]
