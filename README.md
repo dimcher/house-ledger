@@ -31,6 +31,7 @@ Category, subcategory, building, cost type and tags are separate lists. Pick a b
 
 On Android you can also:
 
+- **Download the Android app:** [APK](android/app-release-signed.apk) (tap to install) or [AAB](android/app-release-bundle.aab) (Play Store). Source and build notes in [android/](android/).
 - Share a receipt from Gallery, Gmail or Files: tap **Share**, then **Ledger**. It lands in a new entry. Files you share before saving go into the same entry.
 - Hold the app icon to jump to **Add expense**, **Entries** or **Report**.
 
